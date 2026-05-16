@@ -865,15 +865,76 @@
       color: var(--text); border-radius: 3px; min-width: 0;
     }
 
-    @media (max-width: 600px) {
-      .sidebar { width: 110px; }
-      :root { --sidebar-w: 110px; }
-      header { padding: 10px 12px; }
-      .stats { gap: 10px; }
-      .messages { padding: 10px 12px; }
-      .input-area { padding: 10px 12px; }
+    /* ── mobile: drawer sidebar + larger tap targets (v1.5) ── */
+    .sidebar-toggle {
+      display: none;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-size: 14px;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .sidebar-toggle:hover { color: var(--text); border-color: var(--accent); }
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 9;
+    }
+    .sidebar-backdrop.visible { display: block; }
+
+    @media (max-width: 700px) {
+      :root { --sidebar-w: 220px; }
+      header { padding: 9px 12px; gap: 8px; }
+      h1 { font-size: 13px; }
+      .stats { gap: 10px; font-size: 10px; }
+      .stat-val { font-size: 11px; }
       .id-pill { display: none; }
+      .messages { padding: 10px 12px; gap: 6px; }
+      .msg { padding: 8px 11px; font-size: 13px; }
+      .msg-author { font-size: 11px; gap: 4px; }
+      .input-area { padding: 10px 12px; }
+      /* the contacts panel was a wide right column — collapse fully on mobile */
       .contacts-panel { display: none; }
+      .contacts-panel.mobile-visible {
+        display: flex; flex-direction: column;
+        position: fixed; right: 0; top: 0; bottom: 0;
+        width: 78%; max-width: 320px; z-index: 11;
+        background: var(--surface); border-left: 1px solid var(--border);
+        box-shadow: -4px 0 12px rgba(0,0,0,0.4);
+      }
+      /* sidebar becomes a slide-in drawer */
+      .sidebar {
+        position: fixed;
+        top: 0; bottom: 0; left: 0;
+        z-index: 10;
+        transform: translateX(-110%);
+        transition: transform 0.18s ease-out;
+        box-shadow: 4px 0 12px rgba(0,0,0,0.5);
+      }
+      .sidebar.mobile-visible { transform: translateX(0); }
+      .body-wrap > .main { flex: 1; min-width: 0; }
+      /* hamburger toggle replaces the always-on sidebar */
+      .sidebar-toggle { display: inline-flex; align-items: center; justify-content: center; }
+      /* composer: stack panels, bigger tap targets, full-width primary buttons */
+      .transport-toggle { flex-wrap: wrap; }
+      .transport-btn { padding: 6px 10px; font-size: 11px; min-height: 32px; }
+      .recipients-panel { font-size: 11px; }
+      .recipient-add-row { flex-direction: column; align-items: stretch; gap: 6px; }
+      .recipient-add-row input { width: 100%; }
+      .recipient-add-row button { width: 100%; min-height: 36px; }
+      .key-banner { flex-direction: column; align-items: stretch; gap: 6px; padding: 9px 10px; }
+      .key-banner input, .key-banner button { width: 100%; min-height: 36px; font-size: 12px; }
+      .msg-row { gap: 6px; flex-wrap: wrap; }
+      .msg-row input { flex: 1 1 100%; min-height: 40px; font-size: 14px; padding: 9px 11px; }
+      .msg-row button { min-height: 38px; min-width: 42px; padding: 6px 10px; font-size: 13px; }
+      .msg-row #send-btn { flex: 1 1 60%; }
+      .reply-pill { font-size: 12px; padding: 7px 10px; }
+      .modal { max-width: 92vw; padding: 16px; }
     }
   </style>
 </head>
@@ -881,6 +942,7 @@
 
 <header>
   <div class="header-left">
+    <button class="sidebar-toggle" id="sidebar-toggle" title="channels">☰</button>
     <div class="status-dot"></div>
     <h1>piper-chat</h1>
     <span class="channel-badge">#<span id="active-channel-name">main</span></span>
@@ -893,6 +955,9 @@
   <div class="id-pill" id="id-pill" title="your public key">…</div>
   <button class="contacts-toggle-btn" id="contacts-toggle-btn" title="show/hide contacts">👥</button>
 </header>
+
+<!-- v1.5: backdrop behind the sidebar/contacts drawer on mobile -->
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
 <div class="body-wrap">
 
@@ -1616,6 +1681,34 @@ function setReplyTarget(t) {
   $msgInput.focus();
 }
 $replyPillCancel && $replyPillCancel.addEventListener('click', () => setReplyTarget(null));
+
+// ── v1.5 mobile drawer toggle ────────────────────────────────────────────────
+const $mobileSidebar       = document.querySelector('.sidebar');
+const $mobileSidebarToggle = document.getElementById('sidebar-toggle');
+const $mobileBackdrop      = document.getElementById('sidebar-backdrop');
+function _closeMobileDrawers() {
+  if ($mobileSidebar) $mobileSidebar.classList.remove('mobile-visible');
+  const cp = document.querySelector('.contacts-panel');
+  if (cp) cp.classList.remove('mobile-visible');
+  if ($mobileBackdrop) $mobileBackdrop.classList.remove('visible');
+}
+$mobileSidebarToggle && $mobileSidebarToggle.addEventListener('click', () => {
+  if (!$mobileSidebar) return;
+  const visible = $mobileSidebar.classList.toggle('mobile-visible');
+  if ($mobileBackdrop) $mobileBackdrop.classList.toggle('visible', visible);
+  // Make sure only one drawer is open at a time
+  const cp = document.querySelector('.contacts-panel');
+  if (cp && visible) cp.classList.remove('mobile-visible');
+});
+$mobileBackdrop && $mobileBackdrop.addEventListener('click', _closeMobileDrawers);
+// The 👥 contacts-toggle button (wired below in the contacts section) also
+// adds .mobile-visible on small viewports — see "contacts panel" handler.
+// Picking a channel on mobile closes the drawer.
+document.addEventListener('click', (e) => {
+  if (window.innerWidth >= 700) return;
+  const ch = e.target.closest && e.target.closest('.ch-item');
+  if (ch) _closeMobileDrawers();
+});
 
 // ── key banner setup ──────────────────────────────────────────────────────────
 
@@ -2792,6 +2885,15 @@ function toggleContacts() {
   $contactsPanel.classList.toggle('collapsed', !_contactsPanelOpen);
   $contactsToggleBtn.classList.toggle('active', _contactsPanelOpen);
   if (_contactsPanelOpen) renderContactsList();
+  // v1.5 mobile: toggle the mobile-visible drawer state + backdrop
+  if (window.innerWidth < 700) {
+    $contactsPanel.classList.toggle('mobile-visible', _contactsPanelOpen);
+    const bd = document.getElementById('sidebar-backdrop');
+    if (bd) bd.classList.toggle('visible', _contactsPanelOpen);
+    // Close the channels drawer if open
+    const sb = document.querySelector('.sidebar');
+    if (sb && _contactsPanelOpen) sb.classList.remove('mobile-visible');
+  }
 }
 
 $contactsToggleBtn.addEventListener('click', toggleContacts);
