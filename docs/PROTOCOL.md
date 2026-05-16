@@ -1,17 +1,18 @@
-# piper-chat wire format — v1.3
+# piper-chat wire format — v1.4
 
 ## Overview
 
-piper-chat supports four wire-format versions:
+piper-chat supports five wire-format versions:
 
 | Version | Description | Status |
 |---------|-------------|--------|
 | `1.0` | Legacy unsigned or browser-keypair-signed messages | **Accepted on receive, deprecated on send** |
 | `1.1` | DOT-native: ed25519-signed, dot1 sender identity, DOTpost v1.3 attachments | **Accepted on receive** |
 | `1.2` | Sealed body: X25519 ECDH + AES-256-GCM per-message key, multi-recipient wraps | **Accepted on receive** |
-| `1.3` | v1.2 envelope + optional `username` field bound to a server-side first-claim-wins registry | **Current** |
+| `1.3` | v1.2 envelope + optional `username` field bound to a server-side first-claim-wins registry | **Accepted on receive** |
+| `1.4` | v1.2/1.3 envelope + optional `comp` field for compress-then-encrypt (zstd with shared dict). Compress-then-encrypt order preserved; ed25519 sig now covers `comp`. | **Current** |
 
-v1.0/v1.1/v1.2 messages are accepted at receive time. New outgoing messages from updated clients SHOULD be v1.2 (sealed body) when encryption is enabled, plus an optional v1.3 `username` field if the sender has claimed a username.
+v1.0–v1.3 messages are accepted at receive time. New outgoing messages from updated clients SHOULD be v1.4 when both peers support it (transparent compression via shared dict), falling back to v1.2/v1.3 (uncompressed) for legacy peers via the capability handshake.
 
 ---
 
@@ -423,10 +424,183 @@ A v1.3 envelope is structurally a v1.2 envelope with an extra optional field. Se
 
 ---
 
-## v1.4 roadmap
+## v1.4 wire compression (current)
 
-- Forward secrecy via ephemeral X25519 keys (X3DH session setup / Double Ratchet per conversation)
-- Sealed-sender: hide `from_dot1` and sender pubkeys inside the encrypted body (currently sender identity is in clear)
+v1.4 adds transparent zstd-with-shared-dictionary compression to the encrypted
+body. Compression sits **below** the AES-256-GCM crypto layer: sender compresses
+plaintext → encrypts → signs. Receiver verifies → decrypts → decompresses. The
+crypto layer is unchanged from v1.2.
+
+### Envelope addition
+
+A v1.4 envelope is a v1.2/v1.3 envelope with one new optional field:
+
+```json
+{
+  "id":               "<uuid-v4>",
+  "version":          "1.4",
+  "channel":          "main",
+  "createdAt":        "...",
+  "prev":             null,
+
+  "from_dot1":        "dot1:...",
+  "from_ed25519_pub": "...",
+  "from_x25519_pub":  "...",
+
+  "comp":             "zstd-dict-v1",          // NEW — optional
+  "cipher_body":      "...",
+  "wraps":            [{ "recipient_dot1": ..., "wrapped_body_key": ... }],
+
+  "username":         "blaze",                  // v1.3 optional
+  "sig":              "<ed25519 signature>"
+}
+```
+
+`comp` values:
+
+| Value | Meaning |
+|---|---|
+| field omitted | plaintext body — v1.0/1.1/1.2/1.3 compatible |
+| `"zstd-dict-v1"` | plaintext was zstd level 3 compressed with embedded shared dict v1 *before* AES-256-GCM encryption |
+| `"zstd-raw"` | plaintext was zstd level 3 compressed without dict |
+
+### Signature
+
+The `comp` field is included in the canonical signing bytes when present.
+v1.2/v1.3 envelopes without `comp` produce canonical bytes that are byte-identical
+to the existing v1.2 signing input — no breaking change for older clients.
+
+A v1.4-aware verifier reconstructs the signable object with sorted keys:
+
+```
+{
+  channel, cipher_body, comp?, createdAt, from_dot1, from_ed25519_pub,
+  from_x25519_pub, id, prev, version, wraps
+}
+```
+
+If `comp` is absent in the envelope, it is also absent from the signable object
+(NOT included with a null value). This keeps v1.2 canonical bytes unchanged.
+
+### Encode path (sender)
+
+1. `body_plaintext = JSON-stringify or raw bytes of message content`
+2. Negotiate `comp` based on recipient capability (see §Capability handshake below).
+   If recipient is on v1.4+: `body_to_encrypt = zstd.compress(plaintext, dict_v1)`,
+   set `envelope.comp = "zstd-dict-v1"`. Otherwise: `body_to_encrypt = plaintext`,
+   omit `envelope.comp`.
+3. Generate random 32-byte `body_key`.
+4. `cipher_body = AES-256-GCM-seal(body_to_encrypt, body_key, random_nonce)`.
+5. For each recipient: `wraps[dot1] = wrapBodyKey(body_key, ECDH(sender, recipient))`.
+6. Build envelope; sign canonical bytes with ed25519.
+
+### Decode path (receiver)
+
+1. Verify ed25519 signature over canonical bytes (now includes `comp` if present).
+2. Unwrap `body_key` using own X25519 private key + sender's X25519 public.
+3. `body_decrypted = AES-256-GCM-open(cipher_body, body_key)` — throws on tag mismatch.
+4. Dispatch on `envelope.comp`:
+   - `"zstd-dict-v1"` → `body_plaintext = zstd.decompress(body_decrypted, dict_v1)`
+   - `"zstd-raw"`     → `body_plaintext = zstd.decompress(body_decrypted)`
+   - omitted/null     → `body_plaintext = body_decrypted`
+   - unknown value    → REJECT (do not silently leak bytes as text)
+5. Parse `body_plaintext` and hand to application.
+
+### The dictionary
+
+A static zstd dictionary (~64KB, shipped at `lib/dict/piperchat-zstd-v1.dict`),
+trained offline on a corpus of v1.2/v1.3 piperchat traffic + adjacent DOTpost
+observation bodies. Identical for every client. Loaded once at process start
+and cached. Version-pinned by the `"zstd-dict-v1"` descriptor — if we retrain
+(e.g. major schema change), it becomes `"zstd-dict-v2"`, and both versions of
+the dict ship on disk for backwards-decryption of older messages.
+
+The dict itself is treated as the same sensitivity class as the public client
+binary — it's a deterministic artifact derived from the training corpus, not
+per-user information.
+
+### Capability handshake
+
+A sender chooses to compress based on whether the recipient supports v1.4:
+
+- **Capability flag on identity DOT** (preferred). When a user upgrades to a
+  v1.4 client, its identity DOT is re-posted with
+  `client_caps: ["v1.4-zstd-dict-v1"]`. Senders read this before compressing.
+- **First-message fallback**. If recipient capability is unknown, send plaintext
+  (omit `comp`). The recipient's reply reveals their `version`; subsequent
+  messages can compress.
+
+This means **v1.4 is fully backwards-compatible** — no flag day. Every v1.0–v1.3
+client continues to function unchanged; v1.4-to-v1.4 traffic gets the wire-size
+reduction; mixed pairs degrade gracefully to plaintext.
+
+### Wire-size measurements (real corpus)
+
+Round-trip tests on a representative mix of piperchat-shaped messages:
+
+| Message size class | Sample count | v1.2 cipher_body | v1.4 cipher_body | Reduction |
+|---|---|---|---|---|
+| Short (<30B raw) | 3 | 110B | 149B | **-35.5%** (bloat — by design) |
+| Meaningful (≥100B raw) | 5 | 958B | 625B | **34.8%** |
+| Mixed unit-test corpus | 60 | — | — | median 1.62× ratio |
+
+Short-message bloat is expected: zstd frame overhead exceeds the gain when
+the plaintext is smaller than the per-message header (~10B). Clients that
+want to avoid bloat on tiny messages can disable compression below a
+threshold; default behaviour is to compress everything and accept the small
+overhead for very short messages.
+
+### Latency
+
+Round-trip (compress + decompress) p99 latency: **0.68 ms** on Apple Silicon.
+Well under the 1 ms budget for realtime chat.
+
+### Threat-model addendum
+
+- **Confidentiality**: unchanged. Body is still AES-256-GCM with per-message
+  random nonce.
+- **Authenticity**: unchanged. GCM auth tag covers full compressed plaintext;
+  the `comp` field is signed by ed25519.
+- **Plaintext-length leak**: zstd output length is plaintext-dependent. An
+  attacker observing wire traffic can learn the entropy class of each
+  message (a long message that compresses well looks similar in size to a
+  short one). v1.2/v1.3 already leak raw plaintext length (cipher_body size
+  ≈ plaintext size + 28 bytes), so the leak is **not new** — v1.4 actually
+  reduces length variance because typical chat phrases compress to similar
+  bucket sizes.
+  **Known issue, mitigation planned for v1.5** via padded-bucket framing
+  (round cipher_body to one of {128, 256, 512, 1024} bytes).
+- **No CRIME-style adaptive attack**: bodies are not shared across trust
+  boundaries; the dict is static; an attacker cannot inject chosen plaintext
+  into a victim's session.
+- **Decompression failure modes**: if the AES-GCM tag verifies but
+  decompression then fails, the client returns `decrypted: false, error: ...`.
+  No partial plaintext is delivered to the application.
+
+### Implementation
+
+- Compression module: `lib/compression.js` (uses Node 22+ built-in `zlib`
+  zstd, no native or wasm deps)
+- Dictionary binary: `lib/dict/piperchat-zstd-v1.dict` (~64KB, committed)
+- Trainer: `tools/dict-trainer/{split-corpus.py,train.sh}` — re-trains the
+  dict from a fresh corpus if needed
+- Unit tests: `test/compression.test.js`
+- E2E tests: `tests/v1.4-roundtrip.js`
+
+---
+
+## v1.5 roadmap
+
+- **Per-thread dictionaries**: after ~20 messages between two peers, the
+  receiver trains a thread-local dict on the accumulated history. Subsequent
+  messages code against this dict. Compression ratio goes from ~2× (v1.4) to
+  4–5× for sustained chats. The protocol literally learns the vocabulary of
+  the friendship.
+- **Padded-bucket framing**: round `cipher_body` size to one of a small set
+  of fixed buckets to hide plaintext-length variance.
+- Forward secrecy via ephemeral X25519 keys (X3DH session setup / Double
+  Ratchet per conversation)
+- Sealed-sender: hide `from_dot1` and sender pubkeys inside the encrypted body
 - Challenge-response dot1↔pubkey binding verification (closes the TOFU gap)
 - DiffBundle outer envelope (BLAKE3 ancestry + four-vector continuous diff)
-- Username recovery / rotation primitive (currently usernames are permanently bound to the first dot1 that claimed them)
+- Username recovery / rotation primitive

@@ -37,6 +37,9 @@ const {
 // v1.2 mailbox relay bridge (no new deps)
 const { pushEnvelope, pullEnvelopes } = require('./lib/mailbox-bridge');
 
+// v1.4 wire compression (zstd + shared dict, Node built-in zlib)
+const { COMP_VERSION, applyCompress, applyDecompress } = require('./lib/compression');
+
 const DEFAULT_URL     = 'http://localhost:4101';
 const DEFAULT_CHANNEL = 'main';
 const BACKOFF_INITIAL = 1_000;
@@ -263,15 +266,18 @@ class PiperClient {
    * @param {string}  content        - Plaintext message body
    * @param {string}  [channel]      - Override default channel
    * @param {Array}   [attachments]  - DOTpost v1.3 attachments (metadata only; no content_b64 encrypted)
+   * @param {object}  [options]
+   * @param {string}  [options.compress]  - 'zstd-dict-v1' to enable v1.4 compression. Omit/null for plaintext (v1.2 wire).
    * @returns {Promise<object>} - The stored message object from the server (cipher_body, wraps included)
    */
-  async sendEncrypted(content, channel, attachments) {
+  async sendEncrypted(content, channel, attachments, options) {
     if (!this.canEncryptV12) {
       throw new Error('sendEncrypted requires x25519PrivHex + x25519PubHex + ed25519PrivHex + dot1');
     }
 
     const ch = channel || this.channel;
     const atts = validateAttachments(attachments || []);
+    const comp = (options && options.compress) || null;
 
     // Build recipient list: registered recipients + always include self (for own-decrypt)
     const recipients = (this._roomRecipients.get(ch) || []).slice();
@@ -280,10 +286,14 @@ class PiperClient {
       recipients.push({ dot1: this._dot1, x25519PubHex: this._x25519Pub });
     }
 
+    // v1.4: compress plaintext BEFORE encryption (no-op if comp is null).
+    // Crypto layer is unchanged; comp is recorded in envelope and signed.
+    const plaintextBytes = Buffer.from(content, 'utf8');
+    const bodyToEncrypt  = applyCompress(plaintextBytes, comp);
+
     // Encrypt the body
     const bodyKey    = generateBodyKey();
-    const bodyBytes  = Buffer.from(content, 'utf8');
-    const cipherBody = encryptBody(bodyBytes, bodyKey);
+    const cipherBody = encryptBody(bodyToEncrypt, bodyKey);
 
     // Wrap body key for each recipient
     const wraps = recipients.map(r => ({
@@ -296,7 +306,7 @@ class PiperClient {
 
     const envelope = {
       id,
-      version:          '1.2',
+      version:          comp ? '1.4' : '1.2',
       channel:          ch,
       createdAt,
       prev:             null,
@@ -306,6 +316,7 @@ class PiperClient {
       cipher_body:      cipherBody,
       wraps,
     };
+    if (comp) envelope.comp = comp;
 
     envelope.sig = signV12Envelope(envelope, atts, this._ed25519Priv);
     if (atts.length > 0) envelope.attachments = atts;
@@ -326,9 +337,11 @@ class PiperClient {
    * @param {string}  content        - Plaintext message body
    * @param {string}  [channel]      - Override default channel
    * @param {string}  [mailboxBase]  - Mailbox relay base URL (default: https://relay.piedpiper.fun)
+   * @param {object}  [options]
+   * @param {string}  [options.compress] - 'zstd-dict-v1' to enable v1.4 compression
    * @returns {Promise<Array>} - Array of { recipient_dot1, status, body } push results
    */
-  async sendViaMailbox(content, channel, mailboxBase) {
+  async sendViaMailbox(content, channel, mailboxBase, options) {
     if (!this.canEncryptV12) {
       throw new Error('sendViaMailbox requires v1.2 identity (x25519 + ed25519 + dot1)');
     }
@@ -339,9 +352,12 @@ class PiperClient {
       throw new Error(`sendViaMailbox: no recipients registered for channel "${ch}". Call addRoomRecipient first.`);
     }
 
+    const comp = (options && options.compress) || null;
+    const plaintextBytes = Buffer.from(content, 'utf8');
+    const bodyToEncrypt  = applyCompress(plaintextBytes, comp);
+
     const bodyKey    = generateBodyKey();
-    const bodyBytes  = Buffer.from(content, 'utf8');
-    const cipherBody = encryptBody(bodyBytes, bodyKey);
+    const cipherBody = encryptBody(bodyToEncrypt, bodyKey);
 
     // Build per-recipient wrap list (include self for own-message readback)
     const allRecipients = recipients.slice();
@@ -358,7 +374,7 @@ class PiperClient {
     const createdAt = new Date().toISOString();
     const envelope  = {
       id,
-      version:          '1.2',
+      version:          comp ? '1.4' : '1.2',
       channel:          ch,
       createdAt,
       prev:             null,
@@ -368,6 +384,7 @@ class PiperClient {
       cipher_body:      cipherBody,
       wraps,
     };
+    if (comp) envelope.comp = comp;
     envelope.sig = signV12Envelope(envelope, [], this._ed25519Priv);
 
     // Push one copy to EACH recipient's mailbox (they each pull their own inbox)
@@ -523,7 +540,22 @@ class PiperClient {
       this._dot1,
       envelope.from_dot1,
     );
-    const plaintext = decryptBody(envelope.cipher_body, bodyKey);
+    const decryptedBytes = decryptBody(envelope.cipher_body, bodyKey);
+
+    // v1.4: if envelope declares compression, decompress after successful AES open.
+    // If the compression algorithm is unknown, surface the error to the caller
+    // (do not silently leak bytes as text).
+    let plaintext;
+    try {
+      plaintext = applyDecompress(decryptedBytes, envelope.comp || null);
+    } catch (err) {
+      return {
+        ...envelope,
+        verified:  true,
+        decrypted: false,
+        error:     `decompression failed: ${err.message}`,
+      };
+    }
 
     return {
       ...envelope,

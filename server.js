@@ -153,10 +153,11 @@ function corsHeaders(req) {
 // ── build a public message object from a db row ───────────────────────────────
 function toPublic(row) {
   const isV12 = Boolean(row.encrypted);
+  const isV14 = isV12 && typeof row.comp === 'string' && row.comp.length > 0;
   const base = {
     id:          row.id,
     channel:     row.channel,
-    version:     isV12 ? '1.2' : (row.from_dot1 ? '1.1' : '1.0'),
+    version:     isV14 ? '1.4' : (isV12 ? '1.2' : (row.from_dot1 ? '1.1' : '1.0')),
     // v1.0 backwards-compat fields
     author:      row.author_name,
     author_name: row.author_name,
@@ -193,6 +194,8 @@ function toPublic(row) {
     } else {
       base.wraps = [];
     }
+    // v1.4 compression descriptor (signed in envelope, present only on v1.4+ messages)
+    if (isV14) base.comp = row.comp;
   }
 
   // Attachments — decode from JSON string, strip content_b64 for SSE/GET responses
@@ -289,9 +292,9 @@ const server = http.createServer(async (req, res) => {
       messages:         db.countMessages(),
       keys:             db.countKeys(),
       uptime_s:         Math.floor(uptime),
-      version:          '1.3.0',
-      protocol_version: '1.3',
-      protocol_versions_supported: ['1.0', '1.1', '1.2', '1.3'],
+      version:          '1.4.0',
+      protocol_version: '1.4',
+      protocol_versions_supported: ['1.0', '1.1', '1.2', '1.3', '1.4'],
     }));
     return;
   }
@@ -371,6 +374,8 @@ const server = http.createServer(async (req, res) => {
     let attachments_json = null;
     // v1.2 E2E encryption fields
     let from_x25519_pub = null, cipher_body = null, wraps_json = null, encrypted = 0;
+    // v1.4 compression descriptor (e.g. 'zstd-dict-v1'); null = plaintext body
+    let comp = null;
     // v1.1/v1.2: use client-provided id/createdAt (signed over them); v1.0: server-generated
     let msg_id         = randomUUID();
     let msg_created_at = new Date().toISOString();
@@ -458,9 +463,15 @@ const server = http.createServer(async (req, res) => {
       const clientCreatedAt = (typeof body.createdAt === 'string' && body.createdAt.length > 0)
         ? body.createdAt : new Date().toISOString();
 
+      // v1.4: take version from body and include comp in signed envelope.
+      // v1.2/v1.3 senders omit comp; v1.4 senders set comp to e.g. 'zstd-dict-v1'.
+      // Signature canonical bytes include comp when present.
+      const envVersion = (body.version === '1.4') ? '1.4'
+                       : (body.version === '1.3') ? '1.3'
+                       : '1.2';
       const envForVerify = {
         id:               clientId,
-        version:          '1.2',
+        version:          envVersion,
         channel,
         createdAt:        clientCreatedAt,
         prev:             body.prev !== undefined ? body.prev : null,
@@ -471,6 +482,9 @@ const server = http.createServer(async (req, res) => {
         wraps:            body.wraps,
         sig:              body.sig,
       };
+      if (typeof body.comp === 'string' && body.comp.length > 0) {
+        envForVerify.comp = body.comp;
+      }
 
       const check = verifyV12Envelope(envForVerify, atts);
       if (!check.ok) {
@@ -498,6 +512,9 @@ const server = http.createServer(async (req, res) => {
       cipher_body      = body.cipher_body;
       wraps_json       = JSON.stringify(body.wraps);
       encrypted        = 1;
+      if (typeof body.comp === 'string' && body.comp.length > 0) {
+        comp = body.comp;
+      }
       if (atts.length > 0) attachments_json = JSON.stringify(atts);
       msg_id         = clientId;
       msg_created_at = clientCreatedAt;
@@ -642,6 +659,8 @@ const server = http.createServer(async (req, res) => {
       encrypted,
       // v1.3 username (optional)
       username:        claimedUsername || null,
+      // v1.4 wire compression
+      comp,
     };
 
     // dedup: same pubkey + id within 10 seconds in this channel.
@@ -668,7 +687,9 @@ const server = http.createServer(async (req, res) => {
     writeToIroh(pub);
 
     // telemetry
-    const msgVersion = encrypted ? '1.2' : (from_dot1 ? '1.1' : '1.0');
+    const msgVersion = encrypted
+      ? (comp ? '1.4' : '1.2')
+      : (from_dot1 ? '1.1' : '1.0');
     capture('message_posted', {
       channel,
       pubkey:    author_pubkey,
