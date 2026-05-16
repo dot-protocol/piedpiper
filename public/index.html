@@ -1803,19 +1803,31 @@ function saveName() {
 
 $attachBtn.addEventListener('click', () => $fileInput.click());
 
-$fileInput.addEventListener('change', async () => {
-  const MAX_FILES   = 4;
-  const MAX_BYTES   = 1024 * 1024; // 1 MB per file (DOM constraint)
-  const files = Array.from($fileInput.files || []).slice(0, MAX_FILES - pendingAtts.length);
+// v1.5 — shared file-encoding pipeline used by:
+//   (a) the explicit file picker (📎 button)
+//   (b) drag-and-drop onto the composer / messages
+//   (c) clipboard paste (Cmd/Ctrl+V) of images
+async function attachFiles(fileList) {
+  const MAX_FILES = 4;
+  const MAX_BYTES = 1024 * 1024; // 1 MB per file
+  const files = Array.from(fileList || []).slice(0, MAX_FILES - pendingAtts.length);
   for (const file of files) {
-    if (file.size > MAX_BYTES) { alert(`${file.name} exceeds 1 MB limit.`); continue; }
+    if (!file || file.size > MAX_BYTES) {
+      if (file && file.size > MAX_BYTES) alert(`${file.name} exceeds 1 MB limit.`);
+      continue;
+    }
     try {
-      const arrayBuf  = await file.arrayBuffer();
-      const u8        = new Uint8Array(arrayBuf);
-      const sha256    = await computeSha256Hex(u8);
-      const b64       = uint8ToBase64(u8);
+      const arrayBuf = await file.arrayBuffer();
+      const u8       = new Uint8Array(arrayBuf);
+      const sha256   = await computeSha256Hex(u8);
+      const b64      = uint8ToBase64(u8);
+      // Clipboard-pasted images come through as `image.png` without a useful
+      // name — use a timestamped filename so it doesn't look like junk.
+      const fallbackName = `pasted-${new Date().toISOString().replace(/[:.]/g, '-')}.${
+        (file.type || '').split('/')[1] || 'bin'
+      }`;
       pendingAtts.push({
-        filename:    file.name.slice(0, 256),
+        filename:    (file.name || fallbackName).slice(0, 256),
         mime_type:   (file.type || 'application/octet-stream').slice(0, 128),
         size_bytes:  file.size,
         sha256,
@@ -1825,8 +1837,45 @@ $fileInput.addEventListener('change', async () => {
       console.error('attachment encode error:', err);
     }
   }
-  $fileInput.value = '';
   renderAttachPreview();
+}
+
+$fileInput.addEventListener('change', async () => {
+  await attachFiles($fileInput.files);
+  $fileInput.value = '';
+});
+
+// v1.5 — drag-and-drop onto the chat surface
+const $bodyWrap = document.querySelector('.body-wrap');
+['dragenter', 'dragover'].forEach((ev) => {
+  $bodyWrap && $bodyWrap.addEventListener(ev, (e) => {
+    if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return;
+    e.preventDefault();
+    $bodyWrap.style.outline = '2px dashed var(--accent)';
+    $bodyWrap.style.outlineOffset = '-4px';
+  });
+});
+['dragleave', 'drop'].forEach((ev) => {
+  $bodyWrap && $bodyWrap.addEventListener(ev, (e) => {
+    $bodyWrap.style.outline = '';
+    $bodyWrap.style.outlineOffset = '';
+  });
+});
+$bodyWrap && $bodyWrap.addEventListener('drop', async (e) => {
+  if (!e.dataTransfer || !e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+  e.preventDefault();
+  await attachFiles(e.dataTransfer.files);
+});
+
+// v1.5 — clipboard paste into the message input attaches images / files
+$msgInput.addEventListener('paste', async (e) => {
+  if (!e.clipboardData) return;
+  const items = Array.from(e.clipboardData.items || []);
+  const fileItems = items.filter((it) => it.kind === 'file');
+  if (fileItems.length === 0) return; // ordinary text paste, let it through
+  e.preventDefault();
+  const files = fileItems.map((it) => it.getAsFile()).filter(Boolean);
+  await attachFiles(files);
 });
 
 function renderAttachPreview() {
