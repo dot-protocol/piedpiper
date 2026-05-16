@@ -291,6 +291,50 @@
       color: var(--muted);
     }
 
+    /* ── inline image preview (v1.5) ── */
+    .att-image-wrap {
+      display: block;
+      margin-top: 6px;
+      max-width: 320px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: zoom-in;
+      background: rgba(0,0,0,0.25);
+    }
+    .att-image-wrap img {
+      display: block;
+      max-width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+    }
+    .att-image-wrap.expanded { max-width: 100%; cursor: zoom-out; }
+    .att-image-wrap.expanded img { max-height: 80vh; }
+
+    /* ── v1.4 compression badge (v1.5) ── */
+    .comp-badge {
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      background: rgba(0, 255, 65, 0.06);
+      color: var(--accent);
+      font-weight: 400;
+      letter-spacing: 0.3px;
+      cursor: help;
+    }
+
+    /* ── identicon avatar (v1.5) ── */
+    .identicon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      border-radius: 3px;
+      display: inline-block;
+      vertical-align: middle;
+      background: var(--card);
+    }
+    .identicon-lg { width: 28px; height: 28px; border-radius: 4px; }
+
     /* ── v1.2 encrypted message ── */
     .msg.encrypted {
       border-left: 3px solid #4d5bce;
@@ -1848,9 +1892,22 @@ function renderMsg(msg) {
     else if (savedContact && savedContact.username) displayAuthor = '@' + savedContact.username;
   }
 
+  // v1.5: identicon seeded by the most canonical identifier we have
+  const identiconSeed = msg.from_dot1 || msg.pubkey || msg.pubkeyShort || msg.author || displayAuthor;
+  const identiconHtml = `<img class="identicon" alt="" src="${identiconSvg(identiconSeed, 18)}">`;
+
+  // v1.5: compression badge — surfaces v1.4 zstd-dict-v1 messages
+  let compBadge = '';
+  if (msg.comp || msg.version === '1.4') {
+    const compTag = esc(msg.comp || 'zstd-dict-v1');
+    compBadge = `<span class="comp-badge" title="wire compression: ${compTag} (v1.4)">🗜 ${compTag.replace(/-/g, '·')}</span>`;
+  }
+
   const authorMeta = `<span class="msg-author">
+    ${identiconHtml}
     ${esc(displayAuthor)}
     ${identityBadge}
+    ${compBadge}
   </span>`;
 
   el.innerHTML =
@@ -1884,7 +1941,7 @@ function renderMsg(msg) {
     contentEl.textContent = msg.content || '';
   }
 
-  // Render attachment chips
+  // Render attachment chips + (v1.5) inline image previews for image/* with content_b64
   if (Array.isArray(msg.attachments) && msg.attachments.length > 0) {
     const attEl = document.createElement('div');
     attEl.className = 'attachments';
@@ -1897,6 +1954,30 @@ function renderMsg(msg) {
       attEl.appendChild(chip);
     }
     el.appendChild(attEl);
+
+    // v1.5: inline image previews. Bytes are already decrypted in browser, so
+    // rendering data: URIs is safe + free. Click toggles expanded view.
+    const imageAtts = msg.attachments.filter(a =>
+      a && a.content_b64 &&
+      typeof a.mime_type === 'string' &&
+      a.mime_type.startsWith('image/')
+    );
+    if (imageAtts.length > 0) {
+      const imgRow = document.createElement('div');
+      imgRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;';
+      for (const a of imageAtts) {
+        const wrap = document.createElement('div');
+        wrap.className = 'att-image-wrap';
+        wrap.title = `${a.filename} (${formatBytes(a.size_bytes)})`;
+        const img = document.createElement('img');
+        img.src = `data:${a.mime_type};base64,${a.content_b64}`;
+        img.alt = a.filename;
+        wrap.appendChild(img);
+        wrap.addEventListener('click', () => wrap.classList.toggle('expanded'));
+        imgRow.appendChild(wrap);
+      }
+      el.appendChild(imgRow);
+    }
   }
 
   // v1.3: save-sender button + contact last-seen update
@@ -1922,6 +2003,45 @@ function esc(s) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+// ── identicon avatar (v1.5) ───────────────────────────────────────────────────
+// Deterministic 5×5 mirrored SVG from a dot1 string. Cheap visual recognition
+// for opaque pubkey-style identifiers. Output is an inline SVG data URI ready
+// for an <img> src. Cached so repeated renders are free.
+const _identiconCache = new Map();
+function identiconSvg(dot1OrKey, size) {
+  const sz = size || 18;
+  const key = String(dot1OrKey || 'anon');
+  const cacheKey = sz + ':' + key;
+  if (_identiconCache.has(cacheKey)) return _identiconCache.get(cacheKey);
+  // Hash → 8 bytes via a small FNV-1a over the key string
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  // Hue from hash → vivid color. Background stays neutral dark.
+  const hue = h % 360;
+  const fg  = `hsl(${hue},65%,55%)`;
+  const bg  = '#161b22';
+  // 5×5 grid, left 3 cols mirrored to right 2 cols → 15 bits needed
+  let bits = (h ^ (h >>> 16)) >>> 0;
+  let rects = '';
+  for (let y = 0; y < 5; y++) {
+    for (let x = 0; x < 3; x++) {
+      const on = (bits & 1) === 1;
+      bits = bits >>> 1;
+      if (on) {
+        rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
+        if (x < 2) rects += `<rect x="${4 - x}" y="${y}" width="1" height="1"/>`;
+      }
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5 5" width="${sz}" height="${sz}" shape-rendering="crispEdges"><rect width="5" height="5" fill="${bg}"/><g fill="${fg}">${rects}</g></svg>`;
+  const dataUri = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  _identiconCache.set(cacheKey, dataUri);
+  return dataUri;
 }
 
 // ── health poll ───────────────────────────────────────────────────────────────
