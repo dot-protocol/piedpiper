@@ -1,14 +1,14 @@
 {
   "name": "piperchat",
-  "version": "1.4.0",
-  "description": "P2P chat with E2E sealed bodies (X25519+AES-256-GCM), Ed25519-signed identities, optional zstd-with-shared-dict wire compression, SQLite storage, SSE relay",
+  "version": "1.5.0",
+  "description": "P2P chat with E2E sealed bodies (X25519+AES-256-GCM), Ed25519-signed identities, optional zstd-with-shared-dict wire compression, signed-when-present threading + reactions + read-acks, SQLite storage, SSE relay",
   "license": "Apache-2.0",
   "author": "The Pied Piper Authors",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test test/compression.test.js && node tests/v1.2-roundtrip.js && node tests/v1.4-roundtrip.js"
+    "test": "node --test test/compression.test.js && node tests/v1.2-roundtrip.js && node tests/v1.4-roundtrip.js && node tests/v1.5-roundtrip.js"
   },
   "engines": {
     "node": ">=22"

@@ -323,6 +323,119 @@
       cursor: help;
     }
 
+    /* ── reply / threading (v1.5) ── */
+    .reply-pill {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      margin-bottom: 6px;
+      background: rgba(0, 255, 65, 0.06);
+      border-left: 3px solid var(--accent);
+      border-radius: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .reply-pill.visible { display: flex; }
+    .reply-pill .reply-pill-text {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .reply-pill .reply-pill-text strong { color: var(--accent); font-weight: 600; margin-right: 6px; }
+    .reply-pill .reply-pill-cancel {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 6px;
+    }
+    .reply-pill .reply-pill-cancel:hover { color: var(--text); }
+
+    .msg-quote {
+      display: block;
+      margin: 0 0 6px 0;
+      padding: 4px 8px;
+      background: rgba(255,255,255,0.03);
+      border-left: 2px solid var(--muted);
+      border-radius: 3px;
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .msg-quote:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .msg-quote .msg-quote-author { color: var(--accent); font-weight: 600; margin-right: 6px; }
+    .msg-quote.missing { opacity: 0.6; cursor: default; }
+
+    .msg-reply-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .msg:hover .msg-reply-btn { opacity: 0.7; }
+    .msg-reply-btn:hover { opacity: 1; color: var(--accent); background: var(--accent-dim); }
+
+    /* ── reactions (v1.5) ── */
+    .reactions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .reaction-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 6px;
+      font-size: 11px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .reaction-chip:hover { border-color: var(--accent); }
+    .reaction-chip.mine { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+    .reaction-chip .reaction-count { color: var(--muted); font-size: 10px; }
+    .reaction-chip.mine .reaction-count { color: var(--accent); }
+
+    .reaction-add-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .msg:hover .reaction-add-btn { opacity: 0.7; }
+    .reaction-add-btn:hover { opacity: 1; color: var(--accent); background: var(--accent-dim); }
+
+    /* ── read-receipt dot (v1.5) ── */
+    .read-receipt-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .read-receipt-dot.read { background: var(--accent); }
+
     /* ── identicon avatar (v1.5) ── */
     .identicon {
       width: 18px;
@@ -845,6 +958,11 @@
                maxlength="24" autocomplete="off">
         <button id="name-btn">set</button>
       </div>
+      <!-- v1.5 reply pill (shows above composer when replying to a message) -->
+      <div class="reply-pill" id="reply-pill">
+        <span class="reply-pill-text" id="reply-pill-text"></span>
+        <button class="reply-pill-cancel" id="reply-pill-cancel" title="cancel reply">✕</button>
+      </div>
       <div class="msg-row">
         <input type="text" id="msg-input" placeholder="message" autocomplete="off" maxlength="4096">
         <button class="attach-btn" id="attach-btn" title="attach files (max 4, 1 MB each)">📎</button>
@@ -1260,7 +1378,10 @@ async function unwrapBodyKeyBrowser(wrappedB64, recipientX25519PrivHex, senderX2
   return buf2hex(bodyKeyBytes);
 }
 
-// v1.2 canonical signing bytes (mirrors lib/crypto.js v12CanonicalBytes)
+// v1.2/v1.4/v1.5 canonical signing bytes (mirrors lib/crypto.js v12CanonicalBytes).
+// v1.4 added optional `comp`. v1.5 adds optional `in_reply_to`, `reaction`, `read_ack`.
+// All optional fields are included in the signed bytes ONLY when present, so an
+// older v1.2/v1.3 envelope produces byte-identical canonical output.
 function buildV12SigningInput(env, atts) {
   const signable = {
     channel:          env.channel,
@@ -1271,9 +1392,24 @@ function buildV12SigningInput(env, atts) {
     from_x25519_pub:  env.from_x25519_pub,
     id:               env.id,
     prev:             env.prev !== undefined ? env.prev : null,
-    version:          '1.2',
+    version:          env.version || '1.2',
     wraps:            env.wraps,
   };
+  if (env.comp != null && env.comp !== '') {
+    signable.comp = env.comp;
+  }
+  if (env.in_reply_to != null && env.in_reply_to !== '') {
+    signable.in_reply_to = env.in_reply_to;
+  }
+  if (env.reaction && typeof env.reaction === 'object') {
+    signable.reaction = {
+      target_id: env.reaction.target_id,
+      emoji:     env.reaction.emoji,
+    };
+  }
+  if (env.read_ack != null && env.read_ack !== '') {
+    signable.read_ack = env.read_ack;
+  }
   const sorted = {};
   for (const k of Object.keys(signable).sort()) sorted[k] = signable[k];
   const manifest = JSON.stringify(
@@ -1308,7 +1444,7 @@ function verifyV12EnvelopeBrowser(msg) {
 // Compose + sign a v1.2 encrypted envelope for given recipients
 // recipients: Array<{dot1, x25519PubHex}>
 // Returns the full envelope object (not yet sent to server)
-async function composeV12Envelope(content, channel, atts, recipients) {
+async function composeV12Envelope(content, channel, atts, recipients, opts) {
   const bodyKeyHex = generateBodyKey();
   const contentBytes = new TextEncoder().encode(content);
   const cipherBody   = await aesGcmEncrypt(contentBytes, bodyKeyHex);
@@ -1326,10 +1462,19 @@ async function composeV12Envelope(content, channel, atts, recipients) {
     }))
   );
 
+  // v1.5 optional fields lift the wire version to '1.5'. Otherwise keep '1.2'.
+  // (The browser SPA doesn't compress yet — v1.4 is server/Node-only today.)
+  const o = opts || {};
+  const has15 = (o.inReplyTo && typeof o.inReplyTo === 'string') ||
+                (o.reaction  && typeof o.reaction  === 'object') ||
+                (o.readAck   && typeof o.readAck   === 'string');
   const id        = uuidV4();
   const createdAt = new Date().toISOString();
   const envelope  = {
-    id, version: '1.2', channel, createdAt,
+    id,
+    version:          has15 ? '1.5' : '1.2',
+    channel,
+    createdAt,
     prev:             null,
     from_dot1:        _dot1,
     from_ed25519_pub: _ed25519Pub,
@@ -1337,6 +1482,10 @@ async function composeV12Envelope(content, channel, atts, recipients) {
     cipher_body:      cipherBody,
     wraps,
   };
+  if (o.inReplyTo) envelope.in_reply_to = o.inReplyTo;
+  if (o.reaction)  envelope.reaction    = { target_id: o.reaction.target_id, emoji: o.reaction.emoji };
+  if (o.readAck)   envelope.read_ack    = o.readAck;
+
   envelope.sig = signV12EnvelopeBrowser(envelope, atts);
   if (atts && atts.length > 0) envelope.attachments = atts;
   return envelope;
@@ -1398,6 +1547,19 @@ let knownChannels = new Set(['main']);
 // pending attachments for next send
 let pendingAtts = []; // Array<{filename, mime_type, size_bytes, sha256, content_b64}>
 
+// v1.5 reply state: when set, next send includes in_reply_to = _replyTarget.id
+// {id, author, preview} — author is the displayAuthor of the target; preview is first 80 chars.
+let _replyTarget = null;
+
+// v1.5 indexes for reactions + read receipts
+// reactionsByTarget: Map<targetMsgId, Map<emoji, Set<senderDot1>>>
+const reactionsByTarget = new Map();
+// readReceiptsByTarget: Map<targetMsgId, Set<readerDot1>>
+const readReceiptsByTarget = new Map();
+// All rendered messages indexed by id, so we can re-render reactions/receipts in place
+// Map<msgId, { msg, el }>
+const _renderedMessages = new Map();
+
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const $msgs              = document.getElementById('messages');
 const $empty             = document.getElementById('empty');
@@ -1435,6 +1597,25 @@ const $recipientAddBtn   = document.getElementById('recipient-add-btn');
 const $transportSseBtn   = document.getElementById('transport-sse-btn');
 const $transportMbBtn    = document.getElementById('transport-mb-btn');
 const $mailboxStatus     = document.getElementById('mailbox-status');
+const $replyPill         = document.getElementById('reply-pill');
+const $replyPillText     = document.getElementById('reply-pill-text');
+const $replyPillCancel   = document.getElementById('reply-pill-cancel');
+
+// ── v1.5 reply helpers ───────────────────────────────────────────────────────
+function setReplyTarget(t) {
+  _replyTarget = t;
+  if (!t) {
+    $replyPill.classList.remove('visible');
+    return;
+  }
+  const previewText = (t.preview || '').slice(0, 80) +
+                      ((t.preview || '').length > 80 ? '…' : '');
+  $replyPillText.innerHTML =
+    `<strong>↩ ${esc(t.author || 'anon')}</strong>${esc(previewText)}`;
+  $replyPill.classList.add('visible');
+  $msgInput.focus();
+}
+$replyPillCancel && $replyPillCancel.addEventListener('click', () => setReplyTarget(null));
 
 // ── key banner setup ──────────────────────────────────────────────────────────
 
@@ -1748,9 +1929,11 @@ async function sendMsg() {
     let payload;
 
     if (_encryptEnabled && hasV12Identity()) {
-      // ── v1.2 E2E encrypted path ──────────────────────────────────────────────
+      // ── v1.2/v1.5 E2E encrypted path ─────────────────────────────────────────
       const recipients = getChannelRecipients(activeChannel);
-      payload = await composeV12Envelope(text, activeChannel, atts, recipients);
+      const opts = {};
+      if (_replyTarget && _replyTarget.id) opts.inReplyTo = _replyTarget.id;
+      payload = await composeV12Envelope(text, activeChannel, atts, recipients, opts);
       payload.author      = myName;
       payload.author_name = myName;
 
@@ -1818,6 +2001,7 @@ async function sendMsg() {
     $msgInput.value = '';
     pendingAtts = [];
     renderAttachPreview();
+    setReplyTarget(null); // v1.5: clear reply state after successful send
     $msgInput.focus();
   } catch (err) {
     console.error('send failed:', err);
@@ -1844,7 +2028,20 @@ function connectSSE() {
 // renderMsg accepts both plain and encrypted messages.
 // For v1.2 encrypted messages from SSE, it attempts async decryption and then
 // updates the DOM element in place.
+//
+// v1.5: messages whose primary payload is a reaction or read_ack are NOT
+// rendered as standalone bubbles — they aggregate onto the target message.
 function renderMsg(msg) {
+  // v1.5 reaction-only or read-ack-only — aggregate, do not render a bubble
+  if (msg.reaction && msg.reaction.target_id) {
+    applyReaction(msg);
+    return;
+  }
+  if (msg.read_ack) {
+    applyReadAck(msg);
+    return;
+  }
+
   $empty.style.display = 'none';
 
   const myPk  = pubkeyHex();
@@ -1852,10 +2049,11 @@ function renderMsg(msg) {
                 (_dot1 && msg.from_dot1 === _dot1) ||
                 (msg.author === myName);
 
-  const isEncrypted = msg.version === '1.2' || Boolean(msg.encrypted);
+  const isEncrypted = msg.version === '1.2' || msg.version === '1.5' || Boolean(msg.encrypted);
 
   const el = document.createElement('div');
   el.className = 'msg' + (isOwn ? ' own' : '') + (isEncrypted ? ' encrypted' : '');
+  if (msg.id) el.dataset.msgId = msg.id;
 
   const ts = new Date(msg.createdAt).toLocaleTimeString('en', {
     hour: '2-digit', minute: '2-digit', hour12: false,
@@ -1910,9 +2108,20 @@ function renderMsg(msg) {
     ${compBadge}
   </span>`;
 
+  // v1.5: small reply + reaction buttons inline on each message (visible on hover)
+  const inlineActions =
+    `<button class="msg-reply-btn" title="reply" data-act="reply">↩</button>` +
+    `<button class="reaction-add-btn" title="react" data-act="react">+ 🙂</button>`;
+
   el.innerHTML =
-    `<div class="msg-meta">${authorMeta}<span class="msg-time">${ts}</span></div>` +
+    `<div class="msg-meta">${authorMeta}<span class="msg-actions">${inlineActions}<span class="msg-time" style="margin-left:8px">${ts}</span></span></div>` +
     `<div class="msg-text"></div>`;
+
+  // v1.5: in_reply_to → quote bubble at the top of the message
+  if (msg.in_reply_to) {
+    const quote = renderInReplyToQuote(msg.in_reply_to);
+    el.insertBefore(quote, el.querySelector('.msg-text'));
+  }
 
   // Set content text: either plaintext (decrypted) or placeholder
   const contentEl = el.querySelector('.msg-text');
@@ -1990,12 +2199,198 @@ function renderMsg(msg) {
     });
   }
 
+  // v1.5: wire inline action buttons
+  const $replyBtn = el.querySelector('[data-act="reply"]');
+  if ($replyBtn) {
+    $replyBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      setReplyTarget({
+        id:      msg.id,
+        author:  displayAuthor,
+        preview: msg.content || '',
+      });
+    });
+  }
+  const $reactBtn = el.querySelector('[data-act="react"]');
+  if ($reactBtn) {
+    $reactBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      showReactionPicker($reactBtn, msg);
+    });
+  }
+
+  // v1.5: index this rendered message + initial reactions row
+  if (msg.id) {
+    _renderedMessages.set(msg.id, { msg, el });
+    rerenderReactionsForTarget(msg.id);
+  }
+
   $msgs.appendChild(el);
   $msgs.scrollTop = $msgs.scrollHeight;
 
   addChannelIfNew(msg.channel);
   msgCount++;
   $statMsgs.textContent = msgCount;
+}
+
+// ── v1.5 quote / reaction / read-receipt helpers ─────────────────────────────
+
+function renderInReplyToQuote(targetId) {
+  const quote = document.createElement('div');
+  quote.className = 'msg-quote';
+  const ref = _renderedMessages.get(targetId);
+  if (!ref) {
+    quote.classList.add('missing');
+    quote.textContent = `↩ replying to: [message not loaded]`;
+    return quote;
+  }
+  const m = ref.msg;
+  const authorName = m.author_name || m.author || (m.from_dot1 ? m.from_dot1.slice(-8) : 'anon');
+  const preview = (m.content || '').slice(0, 100);
+  quote.innerHTML =
+    `<span class="msg-quote-author">↩ ${esc(authorName)}</span>${esc(preview)}`;
+  quote.title = 'jump to message';
+  quote.addEventListener('click', () => {
+    ref.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    ref.el.style.transition = 'background 0.4s';
+    const origBg = ref.el.style.background;
+    ref.el.style.background = 'var(--accent-dim)';
+    setTimeout(() => { ref.el.style.background = origBg; }, 900);
+  });
+  return quote;
+}
+
+function applyReaction(msg) {
+  const targetId = msg.reaction && msg.reaction.target_id;
+  const emoji    = msg.reaction && msg.reaction.emoji;
+  const sender   = msg.from_dot1;
+  if (!targetId || !emoji || !sender) return;
+  let byEmoji = reactionsByTarget.get(targetId);
+  if (!byEmoji) { byEmoji = new Map(); reactionsByTarget.set(targetId, byEmoji); }
+  let senders = byEmoji.get(emoji);
+  if (!senders) { senders = new Set(); byEmoji.set(emoji, senders); }
+  senders.add(sender);
+  rerenderReactionsForTarget(targetId);
+}
+
+function rerenderReactionsForTarget(targetId) {
+  const ref = _renderedMessages.get(targetId);
+  if (!ref) return;
+  // Remove existing row if any
+  const old = ref.el.querySelector('.reactions-row');
+  if (old) old.remove();
+  const byEmoji = reactionsByTarget.get(targetId);
+  if (!byEmoji || byEmoji.size === 0) {
+    // also re-render any read-receipt dot in meta
+    rerenderReadReceiptsForTarget(targetId);
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'reactions-row';
+  for (const [emoji, senders] of byEmoji.entries()) {
+    const chip = document.createElement('span');
+    const mine = _dot1 && senders.has(_dot1);
+    chip.className = 'reaction-chip' + (mine ? ' mine' : '');
+    chip.innerHTML = `${esc(emoji)} <span class="reaction-count">${senders.size}</span>`;
+    chip.title = Array.from(senders).map(d => d.slice(-8)).join(', ');
+    chip.addEventListener('click', () => sendReaction(targetId, emoji));
+    row.appendChild(chip);
+  }
+  ref.el.appendChild(row);
+  rerenderReadReceiptsForTarget(targetId);
+}
+
+function applyReadAck(msg) {
+  const targetId = msg.read_ack;
+  const sender   = msg.from_dot1;
+  if (!targetId || !sender) return;
+  let readers = readReceiptsByTarget.get(targetId);
+  if (!readers) { readers = new Set(); readReceiptsByTarget.set(targetId, readers); }
+  readers.add(sender);
+  rerenderReadReceiptsForTarget(targetId);
+}
+
+function rerenderReadReceiptsForTarget(targetId) {
+  const ref = _renderedMessages.get(targetId);
+  if (!ref) return;
+  const readers = readReceiptsByTarget.get(targetId);
+  if (!readers || readers.size === 0) return;
+  // Show a small green dot in the meta row with title listing readers
+  let dot = ref.el.querySelector('.read-receipt-dot');
+  if (!dot) {
+    dot = document.createElement('span');
+    dot.className = 'read-receipt-dot read';
+    const time = ref.el.querySelector('.msg-time');
+    if (time) time.appendChild(dot);
+  }
+  dot.title = `read by ${readers.size}: ${Array.from(readers).map(d => d.slice(-8)).join(', ')}`;
+}
+
+// ── reaction picker + send ────────────────────────────────────────────────────
+const _commonEmojis = ['👍', '❤️', '😂', '🎉', '🤔', '👀'];
+
+function showReactionPicker(anchorBtn, targetMsg) {
+  // Close any existing picker
+  const existing = document.getElementById('reaction-picker');
+  if (existing) { existing.remove(); }
+  const picker = document.createElement('div');
+  picker.id = 'reaction-picker';
+  picker.style.cssText =
+    'position:absolute;background:var(--card);border:1px solid var(--border);' +
+    'border-radius:6px;padding:4px;display:flex;gap:4px;z-index:1000;' +
+    'box-shadow:0 4px 12px rgba(0,0,0,0.4);';
+  for (const e of _commonEmojis) {
+    const b = document.createElement('button');
+    b.style.cssText = 'background:transparent;border:none;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:3px;';
+    b.textContent = e;
+    b.addEventListener('mouseenter', () => { b.style.background = 'var(--accent-dim)'; });
+    b.addEventListener('mouseleave', () => { b.style.background = 'transparent'; });
+    b.addEventListener('click', () => {
+      picker.remove();
+      sendReaction(targetMsg.id, e);
+    });
+    picker.appendChild(b);
+  }
+  const rect = anchorBtn.getBoundingClientRect();
+  picker.style.left = `${rect.left}px`;
+  picker.style.top  = `${rect.top - 38}px`;
+  document.body.appendChild(picker);
+  setTimeout(() => {
+    const close = (ev) => {
+      if (!picker.contains(ev.target)) {
+        picker.remove();
+        document.removeEventListener('click', close);
+      }
+    };
+    document.addEventListener('click', close);
+  }, 0);
+}
+
+async function sendReaction(targetId, emoji) {
+  if (!_encryptEnabled || !hasV12Identity()) {
+    alert('Enable E2E encryption (🔓) and set an x25519 key before reacting.');
+    return;
+  }
+  try {
+    const recipients = getChannelRecipients(activeChannel);
+    const payload = await composeV12Envelope(emoji, activeChannel, [], recipients, {
+      reaction: { target_id: targetId, emoji },
+    });
+    payload.author      = myName || 'anon';
+    payload.author_name = myName || 'anon';
+    await fetch(`${BASE}messages?channel=${encodeURIComponent(activeChannel)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(payload),
+    });
+    // Optimistic local apply
+    applyReaction({
+      reaction: { target_id: targetId, emoji },
+      from_dot1: _dot1,
+    });
+  } catch (err) {
+    console.error('reaction send failed:', err);
+  }
 }
 
 function esc(s) {
