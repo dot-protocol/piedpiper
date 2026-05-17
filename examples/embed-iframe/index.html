@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>piperchat embed demo</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px;
+      color: #111;
+    }
+    h1 { margin-bottom: 4px; }
+    p.lede { color: #555; margin-top: 0; }
+    .panel {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 16px;
+      margin: 24px 0;
+      background: #fafafa;
+    }
+    label { display: inline-block; min-width: 90px; font-size: 13px; color: #444; }
+    input[type=text], input[type=color] {
+      padding: 6px 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    button {
+      background: #2563eb; color: white; border: 0;
+      padding: 8px 14px; border-radius: 4px; cursor: pointer;
+      font-size: 13px; font-weight: 500;
+    }
+    iframe { width: 100%; height: 540px; border: 1px solid #ddd; border-radius: 8px; }
+    code { background: #f0f0f0; padding: 2px 6px; border-radius: 3px; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+<h1>piperchat embed demo</h1>
+<p class="lede">
+  This page embeds piperchat in an iframe with runtime theming. The host (this
+  page) drives colors via <code>postMessage</code>. The iframe never exposes
+  ciphertext.
+</p>
+
+<div class="panel">
+  <label for="accent">Accent</label>
+  <input type="color" id="accent" value="#2563eb">
+  <label for="bg" style="margin-left:16px;">Background</label>
+  <input type="color" id="bg" value="#fafafa">
+  <label for="surface" style="margin-left:16px;">Surface</label>
+  <input type="color" id="surface" value="#ffffff">
+  <button id="apply" style="margin-left:16px;">Apply theme</button>
+  <button id="reset" style="background:#888;">Reset</button>
+</div>
+
+<iframe
+  id="chat"
+  src="http://localhost:4100/?embed=1&theme=light&accent=%232563eb"
+></iframe>
+
+<p style="color:#666; font-size: 13px; margin-top: 16px;">
+  <strong>Try it:</strong> change the colors above and click "Apply theme" — the
+  chat re-skins instantly. Open this same page in two browser tabs to chat with
+  yourself. (Identity stays in <code>localStorage</code> per origin.)
+</p>
+
+<h2>What's happening</h2>
+<ol style="color:#444; font-size:14px; line-height:1.7;">
+  <li>The iframe boots with embed mode (<code>?embed=1</code>) — sidebar and
+      header chrome are hidden so the chat fits inside your UI.</li>
+  <li>Initial colors come from URL params (<code>?accent=…&theme=light</code>).</li>
+  <li>This page listens for <code>piperchat:ready</code> and then can send
+      <code>piperchat:set-theme</code> messages at any time to re-skin.</li>
+  <li>If you wanted to inject the user's identity from your auth layer, you'd
+      <code>postMessage({type:'piperchat:set-identity', ed25519_priv, x25519_priv, username, channel})</code>
+      after <code>piperchat:ready</code>.</li>
+</ol>
+
+<script>
+const iframe = document.getElementById('chat');
+const $ = id => document.getElementById(id);
+
+function applyTheme() {
+  iframe.contentWindow.postMessage({
+    type: 'piperchat:set-theme',
+    vars: {
+      '--accent':  $('accent').value,
+      '--primary': $('accent').value,
+      '--bg':      $('bg').value,
+      '--surface': $('surface').value,
+      '--card':    $('surface').value,
+    },
+  }, '*');
+}
+
+$('apply').addEventListener('click', applyTheme);
+$('reset').addEventListener('click', () => {
+  $('accent').value  = '#2563eb';
+  $('bg').value      = '#fafafa';
+  $('surface').value = '#ffffff';
+  applyTheme();
+});
+
+// Wait for the iframe to confirm it's ready before applying a theme
+window.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'piperchat:ready') {
+    console.log('[host] piperchat ready');
+    applyTheme();
+  }
+  if (e.data && e.data.type === 'piperchat:message-received') {
+    // Body is NEVER in this payload — just metadata.
+    console.log('[host] message received (metadata only):', e.data.payload);
+  }
+});
+</script>
+
+</body>
+</html>

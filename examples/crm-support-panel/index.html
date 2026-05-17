@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CRM support panel — piperchat embed</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font: 14px/1.5 system-ui, -apple-system, sans-serif; color: #1f2937; height: 100vh; display: flex; }
+    .sidebar { width: 240px; background: #f3f4f6; border-right: 1px solid #e5e7eb; overflow-y: auto; }
+    .sidebar h2 { padding: 16px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.6px; color: #6b7280; }
+    .ticket { padding: 12px 16px; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
+    .ticket:hover { background: #e5e7eb; }
+    .ticket.active { background: #dbeafe; border-left: 3px solid #2563eb; padding-left: 13px; }
+    .ticket .name { font-weight: 600; color: #111827; }
+    .ticket .preview { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .ticket .meta { font-size: 11px; color: #9ca3af; margin-top: 4px; }
+    .ticket.unread .name::after { content: '●'; color: #ef4444; margin-left: 6px; }
+    .main { flex: 1; display: flex; flex-direction: column; }
+    .header { background: white; border-bottom: 1px solid #e5e7eb; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; }
+    .header h1 { font-size: 16px; }
+    .header .badge { font-size: 11px; background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 10px; }
+    iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+    .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-style: italic; }
+    .footer { padding: 8px 20px; background: #f9fafb; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; }
+  </style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <h2>Open tickets</h2>
+  <div id="tickets"></div>
+</aside>
+
+<main class="main">
+  <div class="header">
+    <div>
+      <h1 id="ticket-title">Select a ticket</h1>
+      <div id="ticket-subtitle" style="font-size:12px;color:#6b7280;margin-top:2px;"></div>
+    </div>
+    <span class="badge">E2E encrypted · piperchat</span>
+  </div>
+  <iframe id="chat" style="display:none;"></iframe>
+  <div class="empty" id="empty">← pick a ticket on the left</div>
+  <div class="footer">
+    Agent: <span id="agent-name">acme-support</span> ·
+    Messages are end-to-end encrypted between agent and customer.
+    Even this CRM cannot read them.
+  </div>
+</main>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────
+// Demo data — in a real CRM this comes from your DB.
+// Each customer has its own piperchat channel + identity. The agent is
+// added as a member of every customer channel (in production: via the
+// /channels/X/members admin endpoint, signed with the agent's ed25519 key).
+// ─────────────────────────────────────────────────────────────────────────
+const TICKETS = [
+  { id: 'acme-001',  customer: 'Alice @ Acme',    channel: 'cust-acme',     subject: 'API rate limits',          preview: 'We are hitting 429s on /v2/orders…', unread: 3 },
+  { id: 'beta-014',  customer: 'Bob @ Beta Inc.', channel: 'cust-betainc',  subject: 'Renewal pricing',          preview: 'Following up on the proposal…',       unread: 0 },
+  { id: 'gamma-077', customer: 'Carla @ Gamma',   channel: 'cust-gamma',    subject: 'Webhook signature mismatch', preview: 'X-Sig header looks malformed…',     unread: 1 },
+];
+
+// The agent's piperchat keys — in production these come from your auth layer
+// (server-issued, stored encrypted at rest, decrypted only in-browser on
+// agent login). For this demo we hardcode a per-page identity.
+const AGENT = {
+  ed25519_priv: localStorage.getItem('demo-agent-ed-priv'),
+  x25519_priv:  localStorage.getItem('demo-agent-x-priv'),
+  username:     'acme-support',
+};
+if (!AGENT.ed25519_priv || !AGENT.x25519_priv) {
+  alert('Demo: open the browser console and run window.generateAgentKeys() once to seed keys. See README.');
+}
+
+// Generate demo keys helper (one-shot)
+window.generateAgentKeys = async function () {
+  // Use SubtleCrypto to make random bytes; tweetnacl is loaded inside the iframe, not here.
+  const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
+  const toHex = (b) => Array.from(b).map(x => x.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem('demo-agent-ed-priv', toHex(rnd(64)));
+  localStorage.setItem('demo-agent-x-priv',  toHex(rnd(32)));
+  alert('keys seeded — reload the page');
+};
+
+// ─────────────────────────────────────────────────────────────────────────
+// Render ticket list
+// ─────────────────────────────────────────────────────────────────────────
+const ticketsEl = document.getElementById('tickets');
+const iframe    = document.getElementById('chat');
+const empty     = document.getElementById('empty');
+let active = null;
+
+function render() {
+  ticketsEl.innerHTML = TICKETS.map(t => `
+    <div class="ticket ${t.id === active ? 'active' : ''} ${t.unread > 0 ? 'unread' : ''}" data-id="${t.id}">
+      <div class="name">${t.customer}</div>
+      <div class="preview">${t.subject}</div>
+      <div class="meta">${t.preview}</div>
+    </div>
+  `).join('');
+  ticketsEl.querySelectorAll('.ticket').forEach(el => {
+    el.addEventListener('click', () => openTicket(el.dataset.id));
+  });
+}
+
+function openTicket(id) {
+  const t = TICKETS.find(x => x.id === id);
+  if (!t) return;
+  active = id;
+  t.unread = 0;
+  render();
+
+  document.getElementById('ticket-title').textContent = t.customer + ' — ' + t.subject;
+  document.getElementById('ticket-subtitle').textContent = 'channel: #' + t.channel;
+  empty.style.display = 'none';
+  iframe.style.display = 'block';
+
+  const url = `http://localhost:4100/?embed=1&theme=light&accent=%232563eb`;
+  if (iframe.src !== url) iframe.src = url;
+  // identity injection happens in the message handler below, once iframe says 'ready'
+  iframe.dataset.pendingChannel = t.channel;
+}
+
+window.addEventListener('message', (e) => {
+  const msg = e.data;
+  if (!msg || typeof msg !== 'object') return;
+  if (msg.type === 'piperchat:ready') {
+    const channel = iframe.dataset.pendingChannel;
+    iframe.contentWindow.postMessage({
+      type: 'piperchat:set-identity',
+      ed25519_priv: AGENT.ed25519_priv,
+      x25519_priv:  AGENT.x25519_priv,
+      username:     AGENT.username,
+      channel,
+    }, '*');
+  }
+  if (msg.type === 'piperchat:message-received') {
+    // Bump unread on whatever ticket this channel corresponds to
+    const t = TICKETS.find(x => x.channel === msg.payload.channel);
+    if (t && t.id !== active) {
+      t.unread += 1;
+      render();
+    }
+  }
+});
+
+document.getElementById('agent-name').textContent = AGENT.username;
+render();
+</script>
+
+</body>
+</html>

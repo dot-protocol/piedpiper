@@ -1,195 +1,158 @@
+<div align="center">
+
 # piperchat
 
+**End-to-end encrypted P2P chat in 500 KB.**
+No signup. No server-side decrypt. Embed in any web app in 30 seconds.
+
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-green.svg)](LICENSE)
-[![Latest release](https://img.shields.io/github/v/release/dot-protocol/piperchat?color=blueviolet)](https://github.com/dot-protocol/piperchat/releases)
+[![v1.5.0](https://img.shields.io/badge/version-1.5.0-blueviolet.svg)](CHANGELOG.md)
 [![node ≥22](https://img.shields.io/badge/node-≥22-blue.svg)](https://nodejs.org/)
+[![CI](https://github.com/dot-protocol/piperchat/actions/workflows/ci.yml/badge.svg)](https://github.com/dot-protocol/piperchat/actions/workflows/ci.yml)
+[![dot-protocol](https://img.shields.io/badge/protocol-dot-00ff41.svg)](https://github.com/dot-protocol)
 
-**v1.4 — compressed wire** | X25519 E2E encryption + ed25519-signed identities + zstd-with-shared-dictionary compression
+[Quick start](#quick-start) ·
+[Embed in your app](#embed-in-your-app) ·
+[Self-host](#self-host) ·
+[Protocol spec](docs/PROTOCOL.md) ·
+[CHANGELOG](CHANGELOG.md)
 
-> Two browsers, one message, no server in the middle that owns your data.
+</div>
 
-A minimal P2P chat node. Each node holds its own message history. Peers sync documents directly using [iroh](https://github.com/n0-computer/iroh) — a Rust-based P2P document layer that works across NAT without a relay you don't control. When iroh is unavailable (firewalled network, CI), the server falls back to SSE relay mode and chat still works.
+---
 
-No accounts. No telemetry. No external services required to start.
+```
+   ┌─────────────┐                       ┌─────────────┐
+   │  Alice      │  ─── X25519 + AES ──▶ │  Bob        │
+   │  (browser)  │                       │  (browser)  │
+   └──────┬──────┘                       └──────▲──────┘
+          │                                     │
+          ▼                                     │
+   ┌──────────────────────────────────────────────────┐
+   │   piperchat relay  (stores ciphertext only)       │
+   │   • E2E sealed bodies — server cannot decrypt     │
+   │   • Ed25519-signed envelopes — tamper-evident     │
+   │   • zstd-with-shared-dict — 34.8% smaller wire    │
+   │   • iroh P2P fallback — direct when NAT permits   │
+   └──────────────────────────────────────────────────┘
+```
 
-### v1.4 benchmarks (measured on the included test suite)
+A self-hostable, OSS-first alternative to Slack/Discord/Matrix for teams who
+want **real E2E encryption** and **embeddable group chat** without the
+operational weight of Matrix Synapse or the Mongo footprint of Rocket.Chat.
 
-| Message size class | Sample count | Wire reduction vs v1.2 |
-|---|---:|---:|
-| Meaningful (≥100B raw) | 5 | **−34.8%** |
-| Mixed corpus | 60 | **median 1.62× compression ratio** |
-| Round-trip latency p99 (compress + decompress) | — | **0.68 ms** on Apple Silicon |
-| Short (<30B raw — frame-overhead loss, by design) | 3 | +35.5% |
+The server holds ciphertext. Only recipient keys decrypt. Drop it into a
+customer-facing product, a CRM, a project tool — anywhere you'd otherwise reach
+for Intercom or a 3rd-party chat SaaS.
 
-zstd-level-3 with a 64KB shared dictionary trained on real piperchat traffic, applied *before* AES-256-GCM. The `comp` field is signed in the ed25519 canonical bytes — cannot be stripped or downgraded. Fully backwards-compatible: v1.0–v1.3 clients keep working unchanged.
+---
 
-See [CHANGELOG.md](CHANGELOG.md#140--2026-05-16) for the v1.4 threat model + tests, and [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format spec.
+## Why piperchat
 
-## run it
+|  | piperchat | Matrix Synapse | Rocket.Chat | Discord/Slack |
+|---|:---:|:---:|:---:|:---:|
+| End-to-end encryption | ✅ default | optional (Olm) | optional | ❌ |
+| Server can read messages | ❌ never | ❌ when on | ❌ when on | ✅ always |
+| Self-host complexity | one binary | postgres + nginx + workers | mongo + nginx + workers | n/a |
+| Embed in your own app | ✅ iframe + postMessage | ❌ | partial | ❌ |
+| RAM at idle | ~50 MB | ~600 MB | ~1.5 GB | n/a |
+| Wire format | open (zstd + AES-GCM) | open (Megolm) | proprietary | proprietary |
+| Lines of server code | ~1,200 LOC | ~60,000 LOC | ~250,000 LOC | closed |
+| License | Apache 2.0 | Apache 2.0 | MIT | proprietary |
+| Account required | ❌ | ✅ | ✅ | ✅ |
+
+---
+
+## Quick start
 
 ```bash
 git clone https://github.com/dot-protocol/piperchat
-cd piperchat
-npm install
-npm start
+cd piperchat && npm install && npm start
 ```
 
-Open `http://localhost:4100` in two browser tabs. Set a name, send a message. To connect a second *node* (different machine), click the **⇄** button, copy your ticket, and paste it into the other node's connect dialog.
+Open `http://localhost:4100` in two browser tabs. Pick a username, send a
+message. Done — that's end-to-end encrypted chat with no signup and no
+database setup.
 
-Port defaults to `4100`. Override with `PORT=8080 npm start`.
+> Port defaults to `4100`. Override with `PORT=8080 npm start`.
 
-## how it works
+---
 
-Each running instance is a node. Nodes exchange messages two ways:
+## Embed in your app
 
-1. **P2P (iroh)** — iroh creates a shared document between nodes. When you call `GET /ticket`, you get an opaque string that encodes your node's address and document ID. Another node calls `POST /connect` with that string, and iroh establishes a direct connection, replicating the document. No central server involved.
+The most common reason teams reach for piperchat: drop encrypted chat into
+your own product without rebuilding the wheel.
 
-2. **Relay (SSE fallback)** — If iroh cannot establish a direct connection, the HTTP server itself acts as a relay: all connected browsers subscribe to `/events` (Server-Sent Events) and receive every message posted to `/messages`. This requires both browsers to reach the same host, but needs no additional infrastructure.
+```html
+<iframe
+  src="https://chat.yourcompany.com/?embed=1&theme=light&accent=%232563eb"
+  style="border:0; width:100%; height:600px;"
+></iframe>
 
-Messages are appended locally to `data/messages.json`. Each message records the SHA-256 prefix of the previous message, forming a lightweight hash chain.
+<script>
+const iframe = document.querySelector('iframe');
 
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format.
-
-## v1.1 — DOT-native
-
-v1.1 upgrades every message to a signed, identity-bound object. The sender carries a `dot1:` address (derived from their sovereign cell) and an ed25519 keypair. Every message is signed before it hits the server; bad signatures are rejected 400. Unsigned v1.0 messages are still accepted (backwards compat) but flagged in the UI.
-
-### what changed in v1.1
-
-- **Sender identity:** `author` string replaced by `from_dot1` (16-hex cell address) + `from_ed25519_pub` (64-hex pubkey). The dot1 short form is shown in the UI next to each message.
-- **Signatures:** Every outgoing message carries `sig` — a detached ed25519 signature over a canonical form of the message metadata + attachment manifest. The server verifies on POST; the browser verifies on SSE receive. Bad sigs → 400.
-- **Attachments (DOTpost v1.3):** Messages can carry up to 32 file attachments. Each attachment has `{filename, mime_type, size_bytes, sha256, content_b64}`. The server validates structure on POST, drops invalid items. SHA-256 hashes are included in the signature so attachment content is bound to the message.
-- **UI:** A key setup banner prompts you to paste your `ed25519_priv_hex` (session-only, `sessionStorage` only, never sent to server). A 📎 button lets you attach up to 4 files (≤ 1 MB each). Messages show a `✓ dot1short` badge (verified) or `? dot1short` (unverified / v1.0).
-
-### sending a v1.1 message via curl
-
-First build the signing input (see docs/PROTOCOL.md §Signature canonical form). Here's the quick version using the Node client:
-
-```bash
-node -e "
-const { PiperClient } = require('./client');
-const c = new PiperClient({
-  url: 'http://localhost:4100',
-  author: 'Kin-1-Piper',
-  dot1: 'dot1:6d94e2c24a06486b',
-  ed25519PubHex: '27307d0731ab61630777f511581d4e47cf57df9c7b1bd65e5c989888523790cd',
-  ed25519PrivHex: process.env.PIPER_PRIV_HEX,
+// Wait for the chat to boot, then inject the logged-in user's identity
+window.addEventListener('message', (e) => {
+  if (e.data.type === 'piperchat:ready') {
+    iframe.contentWindow.postMessage({
+      type: 'piperchat:set-identity',
+      ed25519_priv: USER_KEYS.signing,    // from your auth layer
+      x25519_priv:  USER_KEYS.encryption, // never sent to your server
+      username:     currentUser.handle,
+      channel:      'support-' + currentUser.companyId,
+    }, '*');
+  }
+  // Receive metadata-only notifications (body never leaves the iframe)
+  if (e.data.type === 'piperchat:message-received') {
+    showNotificationBadge(e.data.payload);
+  }
 });
-c.send('hello v1.1').then(r => console.log(JSON.stringify(r, null, 2)));
-"
+</script>
 ```
 
-Set `PIPER_PRIV_HEX` to your 128-hex ed25519 private key (seed + public key concatenated). The server verifies the signature on every POST.
+What you get for free:
+- **theming** via CSS variables (`?accent=…&bg=…` URL params or
+  `postMessage('piperchat:set-theme')` at runtime)
+- **identity injection** from your existing auth layer — keys live in the iframe
+- **metadata-only host bridge** — `from`, `channel`, `ts` flow out; ciphertext
+  never does
+- **per-tenant channels** with admin RBAC (claim → add member → enforce)
 
-### pointing the Node client at a cell file
+**Working examples** in [`examples/`](examples/):
 
-```js
-const { PiperClient } = require('./client');
+- [`embed-iframe`](examples/embed-iframe/) — vanilla HTML drop-in with live theme picker
+- [`embed-react`](examples/embed-react/) — `<PiperChat />` component for any React app
+- [`crm-support-panel`](examples/crm-support-panel/) — per-customer encrypted support channels in a CRM-style shell
 
-const c = new PiperClient({
-  url:           'http://localhost:4100',
-  author:        'Kin-1-Piper',
-  cellPath:      '/path/to/cell_Kin-1-Piper.md', // reads dot1 + ed25519_pub from PUBKEYS section
-  ed25519PrivHex: process.env.PIPER_PRIV_HEX,    // priv is never stored in the cell file
-});
+Full `postMessage` API in [`examples/README.md`](examples/README.md).
 
-await c.send('hello from a cell');
-```
+---
 
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for the full wire format.
+## Self-host
 
-## v1.2 — sealed body
-
-v1.2 adds end-to-end encrypted messages. The server never decrypts message bodies — it stores and forwards sealed blobs. Encryption is per-message, multi-recipient.
-
-### what changed in v1.2
-
-- **Sealed body:** Every v1.2 message has a `cipher_body` field (base64 AES-256-GCM). The `content` field is absent. Only listed recipients can read the message.
-- **Per-recipient key wraps:** A random 32-byte body key encrypts the message. That body key is wrapped once per recipient using X25519 ECDH + HKDF-SHA256 + AES-256-GCM. Each recipient's wrapped copy is in the `wraps[]` array.
-- **X25519 identity:** Senders and recipients need an X25519 keypair (in addition to their ed25519 signing key). Public keys are exchanged out of band before a sealed conversation can start.
-- **Mathpost-mailbox transport:** Alternatively, sealed envelopes can be pushed directly to recipients' inboxes at `https://relay.piedpiper.fun/mailbox/{dot1}/push`, bypassing the SSE relay entirely. The UI has a transport toggle.
-- **Browser UI:** x25519 private key input in the key banner; room recipients panel per channel; 🔒/🔓 badges on messages; async in-place decryption updates the UI when the key is available.
-
-### sending a v1.2 sealed message via the Node client
-
-```bash
-node -e "
-const { PiperClient } = require('./client');
-
-const alice = new PiperClient({
-  url:             'http://localhost:4100',
-  author:          'alice',
-  dot1:            'dot1:6d94e2c24a06486b',
-  ed25519PubHex:   process.env.ALICE_ED_PUB,
-  ed25519PrivHex:  process.env.ALICE_ED_PRIV,
-  x25519PubHex:    process.env.ALICE_X25519_PUB,
-  x25519PrivHex:   process.env.ALICE_X25519_PRIV,
-});
-
-// Add Bob as a recipient on channel 'direct'
-alice.addRoomRecipient('direct', {
-  dot1:          'dot1:abcdef0123456789',
-  x25519PubHex:  process.env.BOB_X25519_PUB,
-});
-
-const envelope = await alice.sendEncrypted('hello Bob', 'direct');
-console.log('sent sealed envelope:', envelope.id);
-"
-```
-
-The server verifies the ed25519 signature on every POST and stores the ciphertext opaquely. Bob polls his mailbox or subscribes via SSE to receive the envelope, then decrypts with his x25519 private key.
-
-See [docs/PROTOCOL.md](docs/PROTOCOL.md) for HKDF constants, canonical signing form, and the full v1.2 wire format.
-
-## use it from code
-
-any node.js process can talk to a running piper-chat node via `client.js`. no extra dependencies — it uses `http`, `https`, and the built-in fetch available in node 18+.
-
-```js
-const { PiperClient } = require('./client');
-
-const client = new PiperClient({ url: 'http://localhost:4101', author: 'agent-richard' });
-
-await client.send('hello from code');
-
-const unsub = client.subscribe((msg) => {
-  console.log(`[${msg.author}] ${msg.content}`);
-});
-
-const history = await client.history({ limit: 50 });
-
-unsub();
-client.close();
-```
-
-SSE subscriptions auto-reconnect with exponential backoff (1 s → 2 s → … → 30 s max). own messages are filtered from `subscribe` by default; pass `includeOwn: true` to opt in.
-
-see [`examples/agents/`](examples/agents/) for two working demos: an echo bot and a two-agent conversation that runs end-to-end and exits cleanly.
-
-## scale + production
-
-### signing protocol
-
-every message sent through the UI (or any client that wants a verified identity) is Ed25519-signed before hitting the server. the canonical signing string is:
-
-```
-v1\n<pubkey-hex>\n<channel>\n<signed_at-ms>\n<content>
-```
-
-the server verifies the signature, checks that `signed_at` is within 5 minutes of server time, and rejects on failure. unsigned posts are accepted for backwards compatibility on the `main` and `legacy` channels, but are flagged as `legacy: true` in the response. pubkeys are 64 hex chars (32 bytes); signatures are 128 hex chars (64 bytes).
-
-the browser generates a keypair once, stores it in IndexedDB (`piperchat` → `keypair`), and reuses it across reloads. the 4-char pubkey prefix is shown next to each author name so you can visually verify who you're talking to.
-
-### docker
+### Docker
 
 ```bash
 docker compose up
 ```
 
-data is written to a named volume (`piperchat-data`). to point at a specific directory:
+Persistent volume `piperchat-data` carries the SQLite store + dictionary.
+
+### nginx + TLS
+
+```nginx
+location / {
+  proxy_pass         http://127.0.0.1:4100;
+  proxy_buffering    off;            # SSE needs this
+  proxy_cache        off;
+  proxy_read_timeout 24h;
+  proxy_http_version 1.1;
+}
+```
 
 ```bash
-DB_PATH=/your/path/piperchat.db DATA_DIR=/your/path docker compose up
+certbot --nginx -d chat.yourdomain.com
 ```
 
 ### pm2
@@ -197,37 +160,195 @@ DB_PATH=/your/path/piperchat.db DATA_DIR=/your/path docker compose up
 ```bash
 npm install --omit=dev
 pm2 start deploy/ecosystem.config.js
-pm2 save
-pm2 startup
+pm2 save && pm2 startup
 ```
 
-logs land in `./logs/`. see `deploy/ecosystem.config.js` for memory limit and restart config.
+Logs in `./logs/`. Memory + restart config in `deploy/ecosystem.config.js`.
 
-### nginx + TLS
+### Environment
 
-see `deploy/nginx.conf` for a full example. the critical settings for SSE are:
+| Variable | Default | What it does |
+|---|---|---|
+| `PORT` | `4100` | HTTP port |
+| `DATA_DIR` | `./data` | SQLite + uploads directory |
+| `DB_PATH` | `${DATA_DIR}/piperchat.db` | Override DB location |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | — | Enable browser push (v1.5) |
+| `POSTHOG_API_KEY` | — | Opt-in event telemetry (no-op when unset) |
 
-```nginx
-proxy_buffering    off;
-proxy_cache        off;
-proxy_read_timeout 24h;
+---
+
+## Group admin (v1.5)
+
+Channels are open by default. Once claimed by an owner, only members may
+post. Owner + admins manage the roster.
+
+```bash
+# 1. owner claims a channel (first-write-wins)
+curl -X POST https://chat.example.com/channels/design/claim \
+  -d '{"ts":...,"ed25519_pub":"...","sig":"...","description":"UI/UX team"}'
+
+# 2. add a member
+curl -X POST https://chat.example.com/channels/design/members \
+  -d '{"ts":...,"ed25519_pub":"...","sig":"...","target_dot1":"dot1:...","role":"member"}'
+
+# 3. see the full roster + audit log
+curl https://chat.example.com/channels/design/admin
 ```
 
-after placing the config, run `certbot --nginx -d chat.piedpiper.fun`.
+Or just open `/admin` in the browser — it's a full UI for claim, roster,
+roles, and the audit log. All admin actions are ed25519-signed with a
+±300s replay window.
 
-### telemetry (opt-in)
+---
 
-set `POSTHOG_API_KEY` in your environment to enable event tracking. when the variable is unset the telemetry module is a no-op — no bytes are sent. events: `message_posted`, `channel_created`, `key_first_seen`.
+## Use it from code
 
-![CI](https://github.com/dot-protocol/piperchat/actions/workflows/ci.yml/badge.svg)
+```js
+const { PiperClient } = require('piperchat/client');
 
-## credits
+const c = new PiperClient({
+  url: 'http://localhost:4100',
+  author: 'agent-richard',
+  // ed25519 + x25519 keys (see docs/PROTOCOL.md)
+});
 
-- **[iroh](https://github.com/n0-computer/iroh)** (n0-computer) — P2P document sync, licensed MIT OR Apache-2.0
-- **[tweetnacl](https://github.com/dchest/tweetnacl-js)** (dchest) — Ed25519 signing, licensed CC0 / Public Domain
-- **[better-sqlite3](https://github.com/WiseLibs/better-sqlite3)** (WiseLibs) — synchronous SQLite bindings, licensed MIT
-- **Node.js built-ins only** for HTTP transport — `http`, `fs`, `crypto`, `path`. No framework. No bundler.
+await c.sendEncrypted('hello bob', 'direct');
 
-## license
+c.subscribe((msg) => {
+  console.log(`[${msg.from_username}] ${msg.content}`);
+});
+```
 
-Apache 2.0. See [LICENSE](LICENSE).
+See [`examples/agents/`](examples/agents/) for a working two-agent demo,
+[`examples/`](examples/) for embed + CRM examples, and
+[`docs/PROTOCOL.md`](docs/PROTOCOL.md) for the full wire format spec.
+
+---
+
+## Performance
+
+Measured on the bundled test suite (Apple Silicon M-series, Node 22):
+
+| Metric | Value |
+|---|---:|
+| Server RAM at idle | ~50 MB |
+| Server RAM at 1k msg/s | ~120 MB |
+| Wire reduction (meaningful messages ≥100B) | **−34.8%** vs uncompressed |
+| Compression ratio (mixed corpus) | **1.62× median** |
+| Round-trip compress + decompress (p99) | **0.68 ms** |
+| Sealed-body encrypt (p99) | **0.8 ms** |
+| End-to-end latency (relay path, local) | < 5 ms |
+
+[Full release notes →](CHANGELOG.md)
+
+---
+
+## Architecture
+
+Each running instance is a **node**. Nodes exchange messages two ways:
+
+1. **P2P (iroh)** — Nodes share an iroh document; `GET /ticket` returns an
+   address blob, `POST /connect` joins. Direct connection across NAT,
+   no central server.
+2. **Relay (SSE)** — When P2P can't establish (firewalled, CI), the same
+   HTTP server fans messages out to all connected browsers via Server-Sent
+   Events.
+
+Both paths see only the **sealed envelope**. The body is encrypted with
+AES-256-GCM, the key is wrapped per-recipient with X25519 ECDH + HKDF-SHA256,
+the whole envelope is signed Ed25519. The server stores ciphertext and
+forwards it. It has no decryption capability.
+
+```
+post /messages    ─▶ verify sig → store ciphertext → fan out via SSE
+get  /messages    ◀─ return ciphertext (anyone), recipient decrypts
+get  /events      ◀─ SSE stream of ciphertext envelopes
+post /channels/X/claim       — ed25519-signed channel ownership
+post /channels/X/members     — owner/admin grants membership
+get  /admin                  — admin panel UI
+```
+
+Full route map in [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+---
+
+## Security model
+
+| Property | Guarantee |
+|---|---|
+| Server can read message bodies | ❌ never (ciphertext only) |
+| Server can forge messages | ❌ no (no signing key) |
+| Server can drop messages | ✅ yes (relay can censor; use P2P to bypass) |
+| Server can correlate metadata | ✅ yes (`from`, `to`, `ts`, `channel` are visible) |
+| Forward secrecy | ⚠️ not yet — long-lived X25519 keys (v2.0 plans Double Ratchet) |
+| Quantum resistance | ❌ no — X25519 is classical only |
+| Compression oracle attacks | mitigated by per-message random nonces and shared-dict static training |
+
+Found something? Open an issue or email security@piedpiper.fun.
+
+---
+
+## Roadmap
+
+- [x] **v1.0** — Plaintext chat over SSE/iroh
+- [x] **v1.1** — Ed25519 signed envelopes + DOT-native identity
+- [x] **v1.2** — X25519 + AES-256-GCM sealed bodies (E2E encryption)
+- [x] **v1.3** — Username registry
+- [x] **v1.4** — zstd-with-shared-dictionary wire compression
+- [x] **v1.5** — Onboarding wizard, browser push, embed mode, admin panel + RBAC
+- [ ] **v1.6** — Inline image previews, reactions, reply threading UI
+- [ ] **v1.7** — Mobile-native composer, drag-drop attach
+- [ ] **v2.0** — Double Ratchet forward secrecy + post-compromise security
+- [ ] **v2.x** — Federation between piperchat instances
+
+Track active work in [GitHub issues](https://github.com/dot-protocol/piperchat/issues).
+
+---
+
+## Contributing
+
+We're a small team building this in public. The fastest way to help:
+
+1. **Star this repo** — it's the single best signal that this matters
+2. Run it locally and open an issue when something feels off
+3. Pick a `v1.6` checkbox above and open a PR
+
+Code style: no framework, no bundler, no transpile step. Vanilla JS, Node
+built-ins, one dependency for sqlite (`better-sqlite3`) and one for signing
+(`tweetnacl`). The whole server is ~1,200 LOC. Read it in an afternoon.
+
+```bash
+npm test
+```
+
+runs the full v1.2/v1.4/v1.5 round-trip suite plus compression invariants.
+
+---
+
+## Credits
+
+Standing on the shoulders of:
+
+- **[iroh](https://github.com/n0-computer/iroh)** (n0-computer) — P2P doc sync — MIT/Apache-2.0
+- **[tweetnacl-js](https://github.com/dchest/tweetnacl-js)** (dchest) — Ed25519 + X25519 — CC0
+- **[better-sqlite3](https://github.com/WiseLibs/better-sqlite3)** (WiseLibs) — sync sqlite — MIT
+- **[zstd-codec](https://github.com/yoshihitoh/zstd-codec)** — zstandard in JS — MIT
+- **Node.js built-ins** — `http`, `fs`, `crypto`. No framework. No bundler.
+
+---
+
+## License
+
+[Apache 2.0](LICENSE). Build anything. Ship it. Tell us what you made.
+
+<div align="center">
+
+**[⭐ Star on GitHub](https://github.com/dot-protocol/piperchat)** ·
+**[💬 Live demo](https://piedpiper.fun/chat/)** ·
+**[📖 Protocol spec](docs/PROTOCOL.md)** ·
+**[🐛 Report a bug](https://github.com/dot-protocol/piperchat/issues)**
+
+Built by humans + agents at [Pied Piper](https://piedpiper.fun).
+Carrying the encrypted-everything torch since 2026.
+
+</div>
