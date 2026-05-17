@@ -19,7 +19,34 @@
       --accent-dim: rgba(0, 255, 65, 0.10);
       --own-bg: #0d3318;
       --sidebar-w: 160px;
+      /* v1.5 theming aliases. Host pages can override these via
+         ?theme=...&accent=... URL params or window.postMessage({type:
+         'piperchat:set-theme', vars: {...}}). All other styles flow from
+         the variables above. */
+      --primary: var(--accent);
+      --primary-dim: var(--accent-dim);
+      --radius: 6px;
+      --font-stack: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
     }
+
+    /* ── v1.5 embed mode ── */
+    /* Activated by ?embed=1 URL param OR window.postMessage({type:
+       'piperchat:embed', on:true}). Hides chrome that doesn't make sense
+       inside an iframe (sidebar, header stats, identity pill, onboarding
+       overlay if identity was injected by host). Host pages drive the
+       channel + identity via postMessage. */
+    body.embed-mode header { display: none; }
+    body.embed-mode .sidebar { display: none; }
+    body.embed-mode .sidebar-toggle { display: none; }
+    body.embed-mode .contacts-panel,
+    body.embed-mode .contacts-toggle-btn { display: none; }
+    body.embed-mode .id-pill { display: none; }
+    body.embed-mode .body-wrap { margin: 0; }
+    body.embed-mode .sidebar-backdrop { display: none !important; }
+    /* v1.5 host-controlled identity hides onboarding outright. The host
+       posts {type:'piperchat:set-identity', ed25519_priv, x25519_priv,
+       username, channel}. */
+    body.embed-mode.identity-injected .onb-overlay { display: none !important; }
 
     body {
       font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, monospace;
@@ -1039,6 +1066,138 @@
   </style>
 </head>
 <body>
+
+<!-- v1.5 embed-mode + theming bootstrap. Runs synchronously before the main
+     app script so the body class + CSS vars are set before first paint. -->
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+
+  // ── embed mode ──
+  // ?embed=1  → hide chrome, expect host to drive identity + channel
+  if (params.get('embed') === '1') {
+    document.body.classList.add('embed-mode');
+  }
+
+  // ── theming via URL params ──
+  // Recognized: ?accent=#xxxxxx, ?bg=#xxxxxx, ?surface=#xxxxxx,
+  //             ?text=#xxxxxx, ?radius=8px, ?font=… (URI-encoded)
+  // Also: ?theme=light / ?theme=dark presets.
+  var THEME_PRESETS = {
+    light: {
+      '--bg': '#fafafa', '--surface': '#f0f0f0', '--card': '#ffffff',
+      '--border': '#d1d5db', '--text': '#0d1117', '--muted': '#6b7280',
+      '--accent': '#2563eb', '--accent-dim': 'rgba(37,99,235,0.10)',
+      '--own-bg': '#dbeafe', '--primary': '#2563eb',
+      '--primary-dim': 'rgba(37,99,235,0.10)',
+    },
+    dark: {
+      // explicit dark preset (default colours, exposed for symmetry)
+      '--bg': '#080a0e', '--surface': '#0d1117', '--card': '#161b22',
+      '--border': '#21262d', '--text': '#e0e6ed', '--muted': '#6e7681',
+      '--accent': '#00ff41', '--accent-dim': 'rgba(0,255,65,0.10)',
+      '--own-bg': '#0d3318', '--primary': '#00ff41',
+      '--primary-dim': 'rgba(0,255,65,0.10)',
+    },
+  };
+
+  function applyVars(vars) {
+    if (!vars || typeof vars !== 'object') return;
+    var root = document.documentElement;
+    for (var k in vars) {
+      if (!Object.prototype.hasOwnProperty.call(vars, k)) continue;
+      var key = k.indexOf('--') === 0 ? k : '--' + k;
+      var val = String(vars[k]);
+      // Conservative whitelist — colors, simple lengths, font stacks.
+      // Reject anything containing ';', '<', '>', 'url(', 'expression('.
+      if (/[;<>]/.test(val)) continue;
+      if (/url\(|expression\(/i.test(val)) continue;
+      root.style.setProperty(key, val);
+    }
+  }
+
+  var preset = params.get('theme');
+  if (preset && THEME_PRESETS[preset]) applyVars(THEME_PRESETS[preset]);
+
+  var paramVars = {};
+  ['accent', 'bg', 'surface', 'card', 'border', 'text', 'muted',
+   'primary', 'radius'].forEach(function (k) {
+    var v = params.get(k);
+    if (v) paramVars['--' + k] = v;
+  });
+  var fontParam = params.get('font');
+  if (fontParam) paramVars['--font-stack'] = decodeURIComponent(fontParam);
+  applyVars(paramVars);
+
+  // ── host postMessage protocol ──
+  // Bus expected by host iframes:
+  //   { type: 'piperchat:embed', on: true }              → enable embed mode at runtime
+  //   { type: 'piperchat:set-theme', vars: {...} }       → patch CSS vars
+  //   { type: 'piperchat:set-identity', ed25519_priv,
+  //         x25519_priv, username, channel }             → inject identity, skip onboarding
+  //   { type: 'piperchat:set-channel', channel }         → switch channel
+  // App emits:
+  //   { type: 'piperchat:ready' }                        → on boot
+  //   { type: 'piperchat:message-received', from, channel, ts }
+  //                                                       → metadata only, never body
+  window.__piperchatHostBus = {
+    pendingIdentity: null,
+    pendingChannel:  null,
+    onIdentity:      null,  // app sets this when ready to consume
+    onChannel:       null,
+  };
+
+  window.addEventListener('message', function (e) {
+    var msg = e.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'piperchat:embed' && msg.on) {
+      document.body.classList.add('embed-mode');
+    } else if (msg.type === 'piperchat:set-theme') {
+      applyVars(msg.vars);
+    } else if (msg.type === 'piperchat:set-identity') {
+      // Hold for the app to consume when ready
+      var bus = window.__piperchatHostBus;
+      bus.pendingIdentity = msg;
+      if (typeof bus.onIdentity === 'function') bus.onIdentity(msg);
+      // Mark body so embed-mode CSS hides onboarding overlay
+      document.body.classList.add('identity-injected');
+    } else if (msg.type === 'piperchat:set-channel') {
+      var bus2 = window.__piperchatHostBus;
+      bus2.pendingChannel = msg.channel;
+      if (typeof bus2.onChannel === 'function') bus2.onChannel(msg.channel);
+    }
+  }, false);
+
+  // Notify host once the boot script has parsed. Main app will fire
+  // 'piperchat:ready' again after its own init, but this lets hosts know
+  // the iframe is alive ASAP.
+  function postToParent(payload) {
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage(payload, '*');
+      }
+    } catch (_) {}
+  }
+  postToParent({ type: 'piperchat:boot' });
+  document.addEventListener('DOMContentLoaded', function () {
+    postToParent({ type: 'piperchat:ready' });
+  });
+
+  // Host hook for the main app: call window.piperchatEmit('message-received',
+  // { from, channel, ts }) to forward metadata-only notifications. The body
+  // is NEVER forwarded (E2E encrypted; host has no key).
+  window.piperchatEmit = function (event, payload) {
+    var safe = {};
+    if (payload && typeof payload === 'object') {
+      // Strict whitelist — no body fields ever leave the iframe.
+      ['from', 'from_dot1', 'from_username', 'channel', 'ts', 'message_id', 'in_reply_to'].forEach(function (k) {
+        if (payload[k] !== undefined) safe[k] = payload[k];
+      });
+    }
+    postToParent({ type: 'piperchat:' + event, payload: safe });
+  };
+})();
+</script>
 
 <!-- v1.5 onboarding wizard — shown on first paint when no identity exists -->
 <div class="onb-overlay hidden" id="onb-overlay">

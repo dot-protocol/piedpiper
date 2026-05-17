@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>piper-chat · admin</title>
+  <script src="vendor/tweetnacl.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #080a0e;
+      --surface: #0d1117;
+      --card: #161b22;
+      --border: #21262d;
+      --text: #e0e6ed;
+      --muted: #6e7681;
+      --accent: #00ff41;
+      --accent-dim: rgba(0, 255, 65, 0.10);
+      --warn: #ff6b6b;
+      --radius: 6px;
+    }
+
+    body {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: 24px;
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
+    .wrap { max-width: 920px; margin: 0 auto; }
+
+    h1 {
+      font-size: 18px;
+      margin-bottom: 8px;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+    }
+    .subtitle { color: var(--muted); margin-bottom: 24px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    input[type=text], input[type=password], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 60px; font-size: 11px; }
+
+    button {
+      background: var(--accent);
+      color: #000;
+      border: 0;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--radius);
+      letter-spacing: 0.3px;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.warn {
+      background: var(--warn);
+      color: #fff;
+    }
+    button:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .grow { flex: 1; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+    td.mono { font-family: ui-monospace, monospace; font-size: 10px; color: var(--muted); }
+    .role-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 10px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+    .role-owner  { background: var(--accent-dim); color: var(--accent); }
+    .role-admin  { background: rgba(255,255,255,0.06); color: var(--text); }
+    .role-member { background: rgba(255,255,255,0.03); color: var(--muted); }
+
+    .status-msg {
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      margin-top: 8px;
+    }
+    .status-msg.ok   { background: var(--accent-dim); color: var(--accent); }
+    .status-msg.err  { background: rgba(255,107,107,0.10); color: var(--warn); }
+
+    .hidden { display: none; }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 10px;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .audit-event {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 9px;
+      background: var(--surface);
+      color: var(--muted);
+      letter-spacing: 0.3px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>piper-chat admin</h1>
+  <div class="subtitle">channel ownership, membership, audit · v1.5</div>
+
+  <!-- ── identity ── -->
+  <div class="card" id="card-identity">
+    <h2>Identity</h2>
+    <label for="ed-priv">ed25519 private key (64 hex)</label>
+    <input type="password" id="ed-priv" placeholder="paste 64-hex private key" autocomplete="off">
+    <div class="row">
+      <button id="btn-login">Unlock</button>
+      <button class="secondary" id="btn-import">Import from local key (piperchat-keys)</button>
+      <span id="who" style="color:var(--muted); font-size:11px;"></span>
+    </div>
+    <div id="login-status"></div>
+  </div>
+
+  <!-- ── claim ── -->
+  <div class="card hidden" id="card-claim">
+    <h2>Claim a channel</h2>
+    <div class="row">
+      <input type="text" id="claim-name" placeholder="channel-name (a-z 0-9 -)" maxlength="32" class="grow">
+      <button id="btn-claim">Claim</button>
+    </div>
+    <label for="claim-desc" style="margin-top:8px;">Description (optional, ≤280)</label>
+    <input type="text" id="claim-desc" placeholder="One-line description for joiners" maxlength="280">
+    <div id="claim-status"></div>
+  </div>
+
+  <!-- ── pick a channel I own/admin ── -->
+  <div class="card hidden" id="card-pick">
+    <h2>Channels I admin</h2>
+    <select id="channel-select"></select>
+    <button class="secondary" id="btn-refresh-channels">Refresh</button>
+  </div>
+
+  <!-- ── owner + roster ── -->
+  <div class="card hidden" id="card-roster">
+    <h2>Roster · <span id="roster-channel"></span></h2>
+    <div id="owner-info" style="margin-bottom:12px;"></div>
+    <table id="member-table">
+      <thead>
+        <tr><th>handle</th><th>role</th><th>added</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- ── add member ── -->
+  <div class="card hidden" id="card-add">
+    <h2>Add member</h2>
+    <div class="row">
+      <input type="text" id="add-dot1" placeholder="dot1:0123456789abcdef" class="grow">
+      <input type="text" id="add-username" placeholder="username (optional)" maxlength="32" style="max-width:180px;">
+      <select id="add-role" style="max-width:120px;">
+        <option value="member">member</option>
+        <option value="admin">admin</option>
+      </select>
+      <button id="btn-add">Add</button>
+    </div>
+    <div id="add-status"></div>
+  </div>
+
+  <!-- ── audit log ── -->
+  <div class="card hidden" id="card-audit">
+    <h2>Audit log (last 100)</h2>
+    <table id="audit-table">
+      <thead>
+        <tr><th>when</th><th>event</th><th>actor</th><th>target</th><th>details</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // ──────────────────────────────────────────────────────────────────────
+  // helpers
+  // ──────────────────────────────────────────────────────────────────────
+  var nacl = window.nacl;
+  var $ = function (id) { return document.getElementById(id); };
+  function setStatus(el, kind, text) {
+    el.innerHTML = '<div class="status-msg ' + kind + '">' + text + '</div>';
+  }
+  function clearStatus(el) { el.innerHTML = ''; }
+  function hexToBytes(hex) {
+    var out = new Uint8Array(hex.length / 2);
+    for (var i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+    return out;
+  }
+  function bytesToHex(b) {
+    var out = '';
+    for (var i = 0; i < b.length; i++) out += b[i].toString(16).padStart(2, '0');
+    return out;
+  }
+  function shortDot1(d) {
+    if (!d) return '';
+    return d.length > 18 ? d.slice(0, 12) + '…' + d.slice(-4) : d;
+  }
+  function fmtTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return iso.slice(0, 19);
+    return d.toLocaleString();
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // identity
+  // ──────────────────────────────────────────────────────────────────────
+  // identity = { ed25519: nacl.SignKeyPair, ed25519_pub_hex, dot1, username }
+  var identity = null;
+
+  function deriveDot1(edPubHex) {
+    // dot1 = "dot1:" + first 16 hex chars of sha256(ed25519_pub). To stay
+    // dependency-free we use SubtleCrypto. Returns Promise<string>.
+    var bytes = hexToBytes(edPubHex);
+    return crypto.subtle.digest('SHA-256', bytes).then(function (buf) {
+      var u8 = new Uint8Array(buf);
+      return 'dot1:' + bytesToHex(u8.slice(0, 8));
+    });
+  }
+
+  function loadKeyFromHex(privHex) {
+    if (privHex.length === 128) {
+      // 64-byte secret key (32 seed + 32 pub) — use directly
+      var sk = hexToBytes(privHex);
+      return nacl.sign.keyPair.fromSecretKey(sk);
+    } else if (privHex.length === 64) {
+      // 32-byte seed
+      return nacl.sign.keyPair.fromSeed(hexToBytes(privHex));
+    }
+    throw new Error('private key must be 64 or 128 hex chars');
+  }
+
+  $('btn-login').addEventListener('click', function () {
+    var privHex = $('ed-priv').value.trim().toLowerCase();
+    clearStatus($('login-status'));
+    if (!/^[0-9a-f]+$/.test(privHex)) {
+      return setStatus($('login-status'), 'err', 'private key must be hex');
+    }
+    var kp;
+    try { kp = loadKeyFromHex(privHex); }
+    catch (e) { return setStatus($('login-status'), 'err', e.message); }
+
+    var pubHex = bytesToHex(kp.publicKey);
+    deriveDot1(pubHex).then(function (dot1) {
+      // Look up username
+      return fetch('/usernames?dot1=' + encodeURIComponent(dot1))
+        .then(function (r) { return r.ok ? r.json() : { username: null }; })
+        .then(function (u) {
+          identity = {
+            ed25519: kp,
+            ed25519_pub_hex: pubHex,
+            dot1: dot1,
+            username: u && u.username ? u.username : null,
+          };
+          $('who').textContent = (identity.username ? '@' + identity.username + ' · ' : '') + shortDot1(dot1);
+          setStatus($('login-status'), 'ok', 'unlocked' + (identity.username ? '' : ' (no claimed username — only username holders can manage channels)'));
+          $('card-claim').classList.remove('hidden');
+          $('card-pick').classList.remove('hidden');
+          refreshChannelsForMe();
+        });
+    }).catch(function (e) {
+      setStatus($('login-status'), 'err', 'failed: ' + e.message);
+    });
+  });
+
+  $('btn-import').addEventListener('click', function () {
+    // piperchat stores keys in localStorage as `pp_identity` JSON
+    try {
+      var raw = localStorage.getItem('pp_identity') || localStorage.getItem('piperchat:identity');
+      if (!raw) return setStatus($('login-status'), 'err', 'no piperchat identity in localStorage');
+      var obj = JSON.parse(raw);
+      var priv = obj.ed25519_priv || obj.ed25519_secret || obj.ed_priv;
+      if (!priv) return setStatus($('login-status'), 'err', 'no ed25519 private key in stored identity');
+      $('ed-priv').value = priv;
+      $('btn-login').click();
+    } catch (e) { setStatus($('login-status'), 'err', e.message); }
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
+  // signing
+  // ──────────────────────────────────────────────────────────────────────
+  // verb format on server: ed25519_sign(priv, "<verb>:<channel>:<target_or_'-'>:<ts_ms>")
+  function signRequest(verb, channel, target) {
+    if (!identity) throw new Error('not logged in');
+    var ts = Date.now();
+    var t  = (target && target.length > 0) ? target : '-';
+    var bytes = new TextEncoder().encode(verb + ':' + channel + ':' + t + ':' + ts);
+    var sig   = nacl.sign.detached(bytes, identity.ed25519.secretKey);
+    return {
+      ts: ts,
+      ed25519_pub: identity.ed25519_pub_hex,
+      sig: bytesToHex(sig),
+    };
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // claim
+  // ──────────────────────────────────────────────────────────────────────
+  $('btn-claim').addEventListener('click', function () {
+    if (!identity) return setStatus($('claim-status'), 'err', 'unlock first');
+    var name = $('claim-name').value.trim().toLowerCase();
+    var desc = $('claim-desc').value.trim();
+    if (!/^[a-z0-9-]{1,32}$/.test(name)) {
+      return setStatus($('claim-status'), 'err', 'channel name must match a-z 0-9 - (max 32)');
+    }
+    var meta = signRequest('claim', name, '-');
+    fetch('/channels/' + encodeURIComponent(name) + '/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({}, meta, { description: desc || undefined })),
+    }).then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+      .then(function (resp) {
+        if (resp.status === 201 || resp.status === 200) {
+          setStatus($('claim-status'), 'ok', 'channel "' + name + '" is yours · ' + (resp.body.claimed ? 'new' : 'already-owned'));
+          $('claim-name').value = '';
+          $('claim-desc').value = '';
+          refreshChannelsForMe();
+        } else {
+          setStatus($('claim-status'), 'err', resp.body.error || 'claim failed');
+        }
+      })
+      .catch(function (e) { setStatus($('claim-status'), 'err', e.message); });
+  });
+
+  // ──────────────────────────────────────────────────────────────────────
+  // channel selector
+  // ──────────────────────────────────────────────────────────────────────
+  function refreshChannelsForMe() {
+    if (!identity) return;
+    fetch('/channels/mine?dot1=' + encodeURIComponent(identity.dot1))
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (rows) {
+        var sel = $('channel-select');
+        sel.innerHTML = '';
+        if (!rows.length) {
+          var opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = '(you have not claimed or been added to any channel)';
+          sel.appendChild(opt);
+          $('card-roster').classList.add('hidden');
+          $('card-add').classList.add('hidden');
+          $('card-audit').classList.add('hidden');
+          return;
+        }
+        rows.forEach(function (row) {
+          var opt = document.createElement('option');
+          opt.value = row.channel;
+          opt.textContent = '#' + row.channel + '  (' + row.role + ')';
+          sel.appendChild(opt);
+        });
+        sel.onchange = function () { loadRoster(sel.value); };
+        loadRoster(rows[0].channel);
+      });
+  }
+  $('btn-refresh-channels').addEventListener('click', refreshChannelsForMe);
+
+  // ──────────────────────────────────────────────────────────────────────
+  // roster + audit
+  // ──────────────────────────────────────────────────────────────────────
+  var currentChannel = null;
+  function loadRoster(channel) {
+    if (!channel) return;
+    currentChannel = channel;
+    fetch('/channels/' + encodeURIComponent(channel) + '/admin')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data) {
+          $('card-roster').classList.add('hidden');
+          $('card-add').classList.add('hidden');
+          $('card-audit').classList.add('hidden');
+          return;
+        }
+        $('card-roster').classList.remove('hidden');
+        $('roster-channel').textContent = '#' + channel;
+        $('owner-info').innerHTML = 'owner <span class="pill">' + shortDot1(data.owner.owner_dot1) + '</span>' +
+          (data.owner.owner_name ? '<span class="pill">@' + data.owner.owner_name + '</span>' : '') +
+          'claimed ' + fmtTime(data.owner.claimed_at);
+
+        var tbody = $('member-table').querySelector('tbody');
+        tbody.innerHTML = '';
+        var myRole = null;
+        data.members.forEach(function (m) {
+          if (m.dot1 === identity.dot1) myRole = m.role;
+          var tr = document.createElement('tr');
+          var canRemove = (myRole === 'owner' || myRole === 'admin') && m.role !== 'owner';
+          tr.innerHTML =
+            '<td>' + (m.username ? '@' + m.username : '') +
+              ' <span class="pill mono">' + shortDot1(m.dot1) + '</span></td>' +
+            '<td><span class="role-badge role-' + m.role + '">' + m.role + '</span></td>' +
+            '<td class="mono">' + fmtTime(m.added_at) + '</td>' +
+            '<td>' + (canRemove
+              ? '<button class="warn" data-dot1="' + m.dot1 + '">Remove</button>'
+              : '') + '</td>';
+          tbody.appendChild(tr);
+        });
+
+        // Bind remove buttons
+        tbody.querySelectorAll('button.warn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var target = btn.getAttribute('data-dot1');
+            if (!confirm('remove ' + shortDot1(target) + ' from #' + channel + '?')) return;
+            var meta = signRequest('remove_member', channel, target);
+            fetch('/channels/' + encodeURIComponent(channel) + '/members/' + encodeURIComponent(target), {
+              method: 'DELETE',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(meta),
+            }).then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+              .then(function (resp) {
+                if (resp.status === 200) loadRoster(channel);
+                else alert('remove failed: ' + (resp.body.error || resp.status));
+              });
+          });
+        });
+
+        // Toggle add card based on whether I can add
+        if (myRole === 'owner' || myRole === 'admin') {
+          $('card-add').classList.remove('hidden');
+        } else {
+          $('card-add').classList.add('hidden');
+        }
+
+        // Audit log
+        $('card-audit').classList.remove('hidden');
+        var atbody = $('audit-table').querySelector('tbody');
+        atbody.innerHTML = '';
+        (data.audit || []).forEach(function (ev) {
+          var tr = document.createElement('tr');
+          tr.innerHTML =
+            '<td class="mono">' + fmtTime(ev.ts) + '</td>' +
+            '<td><span class="audit-event">' + ev.event_type + '</span></td>' +
+            '<td class="mono">' + shortDot1(ev.actor_dot1) + '</td>' +
+            '<td class="mono">' + (ev.target_dot1 ? shortDot1(ev.target_dot1) : '') + '</td>' +
+            '<td class="mono" style="max-width:280px;overflow:hidden;text-overflow:ellipsis;">' + (ev.details || '') + '</td>';
+          atbody.appendChild(tr);
+        });
+      });
+  }
+
+  // ──────────────────────────────────────────────────────────────────────
+  // add member
+  // ──────────────────────────────────────────────────────────────────────
+  $('btn-add').addEventListener('click', function () {
+    if (!identity || !currentChannel) return;
+    clearStatus($('add-status'));
+    var target = $('add-dot1').value.trim().toLowerCase();
+    var username = $('add-username').value.trim().toLowerCase();
+    var role = $('add-role').value;
+    if (!/^dot1:[0-9a-f]{16}$/.test(target)) {
+      return setStatus($('add-status'), 'err', 'target_dot1 must match dot1:[0-9a-f]{16}');
+    }
+    var meta = signRequest('add_member', currentChannel, target);
+    fetch('/channels/' + encodeURIComponent(currentChannel) + '/members', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({}, meta, {
+        target_dot1: target,
+        username:    username || undefined,
+        role:        role,
+      })),
+    }).then(function (r) { return r.json().then(function (b) { return { status: r.status, body: b }; }); })
+      .then(function (resp) {
+        if (resp.status === 201) {
+          setStatus($('add-status'), 'ok', 'added ' + shortDot1(target) + ' as ' + role);
+          $('add-dot1').value = '';
+          $('add-username').value = '';
+          loadRoster(currentChannel);
+        } else {
+          setStatus($('add-status'), 'err', resp.body.error || 'add failed');
+        }
+      })
+      .catch(function (e) { setStatus($('add-status'), 'err', e.message); });
+  });
+
+})();
+</script>
+</body>
+</html>
