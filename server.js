@@ -29,6 +29,50 @@ const nacl = require('tweetnacl');
 const { checkFlood, checkPubkey, checkIp } = require('./lib/ratelimit');
 const { capture } = require('./lib/telemetry');
 
+// ── web push (v1.5) ───────────────────────────────────────────────────────────
+let webpush = null;
+let pushEnabled = false;
+try { webpush = require('web-push'); } catch (_) {
+  console.warn('[push] web-push package not installed — push notifications disabled');
+}
+if (webpush) {
+  const VAPID_PUB  = process.env.VAPID_PUBLIC_KEY  || '';
+  const VAPID_PRIV = process.env.VAPID_PRIVATE_KEY || '';
+  const VAPID_SUBJ = process.env.VAPID_SUBJECT     || 'mailto:hello@piedpiper.fun';
+  if (VAPID_PUB && VAPID_PRIV) {
+    try {
+      webpush.setVapidDetails(VAPID_SUBJ, VAPID_PUB, VAPID_PRIV);
+      pushEnabled = true;
+      console.log('[push] VAPID configured — push notifications enabled');
+    } catch (e) {
+      console.warn('[push] VAPID configuration failed:', e.message);
+    }
+  } else {
+    console.warn('[push] VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY env not set — push disabled');
+  }
+}
+
+// Send push to all subscriptions for a dot1. Strips broken subscriptions.
+async function pushToDot1(dot1, payload) {
+  if (!pushEnabled || !dot1) return;
+  const subs = db.getPushSubscriptionsForDot1(dot1);
+  if (subs.length === 0) return;
+  const body = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  await Promise.all(subs.map(async (s) => {
+    const sub = { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } };
+    try {
+      await webpush.sendNotification(sub, body, { TTL: 60 });
+    } catch (err) {
+      const code = err && err.statusCode;
+      if (code === 404 || code === 410) {
+        db.removePushSubscriptionByEndpoint(s.endpoint);
+      } else {
+        console.warn('[push] send failed for', s.endpoint.slice(0, 40), '…:', code, err.message);
+      }
+    }
+  }));
+}
+
 // ── iroh (optional) ───────────────────────────────────────────────────────────
 let ShareMode, AddrInfoOptions, Iroh, DocTicket;
 try {
@@ -260,6 +304,11 @@ const server = http.createServer(async (req, res) => {
     return serveFile(safe, res);
   }
 
+  // ── GET /sw.js → service worker (v1.5 push)
+  if (p === '/sw.js' && req.method === 'GET') {
+    return serveFile(path.join(PUBLIC_DIR, 'sw.js'), res);
+  }
+
   // ── GET /channels → list channels
   if (p === '/channels' && req.method === 'GET') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -302,10 +351,80 @@ const server = http.createServer(async (req, res) => {
       messages:         db.countMessages(),
       keys:             db.countKeys(),
       uptime_s:         Math.floor(uptime),
-      version:          '1.4.0',
-      protocol_version: '1.4',
-      protocol_versions_supported: ['1.0', '1.1', '1.2', '1.3', '1.4'],
+      version:          '1.5.0',
+      protocol_version: '1.5',
+      protocol_versions_supported: ['1.0', '1.1', '1.2', '1.3', '1.4', '1.5'],
+      push:             pushEnabled ? 'enabled' : 'disabled',
+      push_subs:        db.countPushSubscriptions(),
     }));
+    return;
+  }
+
+  // ── GET /push/vapid-public-key → client fetches the VAPID public key to subscribe
+  if (p === '/push/vapid-public-key' && req.method === 'GET') {
+    if (!pushEnabled) {
+      res.writeHead(503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'push notifications not configured on this server' }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ publicKey: process.env.VAPID_PUBLIC_KEY }));
+    return;
+  }
+
+  // ── POST /push/subscribe { dot1, subscription: {endpoint, keys: {p256dh, auth}} }
+  if (p === '/push/subscribe' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse(await readBody(req)); }
+    catch (_) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'invalid JSON' }));
+      return;
+    }
+    const dot1 = (body && body.dot1) || '';
+    const sub  = body && body.subscription;
+    if (!/^dot1:[0-9a-f]{16}$/.test(dot1) ||
+        !sub || typeof sub.endpoint !== 'string' ||
+        !sub.keys || typeof sub.keys.p256dh !== 'string' || typeof sub.keys.auth !== 'string') {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'expected { dot1, subscription: {endpoint, keys: {p256dh, auth}} }' }));
+      return;
+    }
+    try {
+      db.addPushSubscription({
+        dot1,
+        endpoint: sub.endpoint,
+        p256dh:   sub.keys.p256dh,
+        auth:     sub.keys.auth,
+      });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'subscription persist failed: ' + e.message }));
+    }
+    return;
+  }
+
+  // ── POST /push/unsubscribe { dot1, endpoint }
+  if (p === '/push/unsubscribe' && req.method === 'POST') {
+    let body;
+    try { body = JSON.parse(await readBody(req)); }
+    catch (_) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'invalid JSON' }));
+      return;
+    }
+    const dot1 = (body && body.dot1) || '';
+    const endpoint = (body && body.endpoint) || '';
+    if (!dot1 || !endpoint) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'expected { dot1, endpoint }' }));
+      return;
+    }
+    db.removePushSubscription({ dot1, endpoint });
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true }));
     return;
   }
 
@@ -735,6 +854,28 @@ const server = http.createServer(async (req, res) => {
     const pubFull = toPublicFull(newRow); // for POST response (with content_b64)
     broadcastToChannel(channel, pub);
     writeToIroh(pub);
+
+    // v1.5 push notifications: notify wrap recipients (DM targets) only.
+    // Skip channel/broadcast messages, reaction-only envelopes, and read-acks
+    // (no body to announce). Best-effort, fire-and-forget.
+    if (pushEnabled && encrypted && body && Array.isArray(body.wraps) &&
+        !body.reaction && !body.read_ack) {
+      const senderLabel = (newRow.username && '@' + newRow.username) ||
+                         (newRow.author_name && newRow.author_name.slice(0, 32)) ||
+                         (newRow.from_dot1 ? newRow.from_dot1.slice(0, 22) : 'someone');
+      const payload = {
+        title:   'Pied Piper',
+        body:    `${senderLabel} sent you a message in #${channel}`,
+        channel,
+      };
+      // Don't await — broadcast path must stay fast.
+      Promise.all(
+        body.wraps
+          .map(w => w && w.recipient_dot1)
+          .filter(d => typeof d === 'string' && d !== newRow.from_dot1)  // skip self-wraps
+          .map(dot1 => pushToDot1(dot1, payload))
+      ).catch(e => console.warn('[push] fan-out error:', e.message));
+    }
 
     // telemetry
     const msgVersion = encrypted

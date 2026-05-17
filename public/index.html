@@ -940,9 +940,160 @@
       .reply-pill { font-size: 12px; padding: 7px 10px; }
       .modal { max-width: 92vw; padding: 16px; }
     }
+
+    /* ── v1.5 onboarding wizard ─────────────────────────────────────────── */
+    .onb-overlay {
+      position: fixed; inset: 0; z-index: 1000;
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .onb-overlay.hidden { display: none; }
+    .onb-card {
+      width: 100%; max-width: 480px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 32px 28px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    .onb-title {
+      font-size: 22px; color: var(--accent);
+      letter-spacing: 0.5px; text-align: center;
+    }
+    .onb-subtitle { font-size: 13px; color: var(--muted); text-align: center; margin-top: -8px; }
+    .onb-dots {
+      display: flex; justify-content: center; gap: 10px;
+      font-size: 14px; color: var(--muted);
+    }
+    .onb-dot.done { color: var(--accent); }
+    .onb-dot.current { color: var(--accent); animation: onb-pulse 1.4s ease-in-out infinite; }
+    @keyframes onb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .onb-step { display: none; flex-direction: column; gap: 14px; }
+    .onb-step.active { display: flex; }
+    .onb-step-header { font-size: 15px; color: var(--text); }
+    .onb-help { font-size: 12px; color: var(--muted); line-height: 1.5; }
+    .onb-input {
+      width: 100%; padding: 12px 14px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px;
+      font-family: inherit; font-size: 16px;
+      outline: none;
+    }
+    .onb-input:focus { border-color: var(--accent); }
+    .onb-btn {
+      width: 100%; padding: 14px;
+      background: var(--accent); color: var(--bg);
+      border: none; border-radius: 6px;
+      font-family: inherit; font-size: 15px;
+      font-weight: bold; cursor: pointer;
+      letter-spacing: 0.5px;
+    }
+    .onb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .onb-btn.secondary {
+      background: transparent; color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .onb-btn.secondary:hover { color: var(--text); }
+    .onb-success {
+      padding: 14px;
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      font-size: 13px; color: var(--accent);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .onb-dot1 { font-family: inherit; font-size: 11px; color: var(--text); word-break: break-all; }
+    .onb-disclosure {
+      font-size: 12px; color: var(--muted);
+      cursor: pointer; user-select: none;
+      padding: 4px 0;
+    }
+    .onb-disclosure:hover { color: var(--text); }
+    .onb-advanced { display: none; padding-top: 8px; }
+    .onb-advanced.open { display: flex; flex-direction: column; gap: 8px; }
+    .onb-keys-textarea {
+      width: 100%; min-height: 72px; padding: 8px;
+      background: var(--bg); color: var(--muted);
+      border: 1px solid var(--border); border-radius: 4px;
+      font-family: inherit; font-size: 10px;
+      resize: vertical; word-break: break-all;
+    }
+    .onb-channel-mode { display: flex; gap: 8px; padding: 4px; background: var(--bg); border-radius: 6px; }
+    .onb-channel-mode button {
+      flex: 1; padding: 8px; background: transparent; color: var(--muted);
+      border: none; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px;
+    }
+    .onb-channel-mode button.active { background: var(--card); color: var(--accent); }
+    .onb-back {
+      align-self: flex-start; background: none; border: none;
+      color: var(--muted); cursor: pointer; font-family: inherit; font-size: 12px;
+    }
+    .onb-back:hover { color: var(--text); }
+    @media (max-width: 600px) {
+      .onb-card { padding: 24px 18px; }
+      .onb-title { font-size: 19px; }
+      .onb-input { font-size: 16px; padding: 11px 12px; }
+      .onb-btn { padding: 13px; font-size: 14px; }
+    }
   </style>
 </head>
 <body>
+
+<!-- v1.5 onboarding wizard — shown on first paint when no identity exists -->
+<div class="onb-overlay hidden" id="onb-overlay">
+  <div class="onb-card">
+    <div class="onb-title">Welcome to Pied Piper</div>
+    <div class="onb-subtitle">end-to-end encrypted chat • no signup • your keys</div>
+    <div class="onb-dots">
+      <span class="onb-dot current" id="onb-d1">●</span>
+      <span class="onb-dot" id="onb-d2">○</span>
+      <span class="onb-dot" id="onb-d3">○</span>
+    </div>
+
+    <div class="onb-step active" id="onb-step-1">
+      <div class="onb-step-header">Generate your identity</div>
+      <div class="onb-help">
+        Two keypairs created locally in your browser. One signs your messages, one lets others send you sealed DMs. Never sent to any server.
+      </div>
+      <button class="onb-btn" id="onb-gen-btn">Generate keys</button>
+      <div class="onb-success" id="onb-gen-success" style="display:none;">
+        <div>✓ Identity created</div>
+        <div class="onb-dot1" id="onb-dot1-preview"></div>
+        <button class="onb-btn secondary" id="onb-backup-btn" style="margin-top:4px;">Download backup (.json)</button>
+      </div>
+      <div class="onb-disclosure" id="onb-adv-toggle">⌄ Advanced (show raw keys)</div>
+      <div class="onb-advanced" id="onb-advanced">
+        <textarea class="onb-keys-textarea" id="onb-keys-text" readonly placeholder="keys will appear here after you generate"></textarea>
+      </div>
+      <button class="onb-btn" id="onb-step1-next" disabled>Continue →</button>
+    </div>
+
+    <div class="onb-step" id="onb-step-2">
+      <button class="onb-back" id="onb-back-2">← back</button>
+      <div class="onb-step-header">Pick a username</div>
+      <div class="onb-help">
+        How others see you in chat. Just a label — your real identity is the dot1 key. 2–32 chars, letters/numbers/hyphens.
+      </div>
+      <input type="text" class="onb-input" id="onb-username" placeholder="alice" autocomplete="off" maxlength="32" autocapitalize="off" spellcheck="false">
+      <button class="onb-btn" id="onb-step2-next" disabled>Continue →</button>
+    </div>
+
+    <div class="onb-step" id="onb-step-3">
+      <button class="onb-back" id="onb-back-3">← back</button>
+      <div class="onb-step-header">Pick a channel</div>
+      <div class="onb-help">
+        Channels group conversations. Join an existing one or create your own.
+      </div>
+      <div class="onb-channel-mode">
+        <button class="active" id="onb-mode-join" data-mode="join">Join</button>
+        <button id="onb-mode-create" data-mode="create">Create</button>
+      </div>
+      <input type="text" class="onb-input" id="onb-channel" placeholder="main" autocomplete="off" maxlength="32" autocapitalize="off" spellcheck="false" value="main">
+      <button class="onb-btn" id="onb-step3-finish">Open chat</button>
+    </div>
+  </div>
+</div>
 
 <header>
   <div class="header-left">
@@ -1039,6 +1190,9 @@
         <button id="encrypt-btn" title="toggle E2E encryption"
                 style="background:var(--card);color:var(--muted);border:1px solid var(--border);font-size:12px;"
                 >🔓</button>
+        <button id="push-btn" title="enable push notifications"
+                style="background:var(--card);color:var(--muted);border:1px solid var(--border);font-size:12px;display:none;"
+                >🔔</button>
         <button id="peer-btn"
                 style="background:var(--card);color:var(--text);border:1px solid var(--border)"
                 title="connect a peer">⇄</button>
@@ -3055,6 +3209,289 @@ $contactsImportInput.addEventListener('change', async () => {
   }
   $contactsImportInput.value = '';
 });
+
+// ── v1.5 onboarding wizard ──────────────────────────────────────────────────
+(function () {
+  const overlay = document.getElementById('onb-overlay');
+  if (!overlay) return;
+
+  const d1 = document.getElementById('onb-d1');
+  const d2 = document.getElementById('onb-d2');
+  const d3 = document.getElementById('onb-d3');
+  const step1 = document.getElementById('onb-step-1');
+  const step2 = document.getElementById('onb-step-2');
+  const step3 = document.getElementById('onb-step-3');
+  const genBtn = document.getElementById('onb-gen-btn');
+  const genSuccess = document.getElementById('onb-gen-success');
+  const dot1Preview = document.getElementById('onb-dot1-preview');
+  const backupBtn = document.getElementById('onb-backup-btn');
+  const advToggle = document.getElementById('onb-adv-toggle');
+  const advBlock = document.getElementById('onb-advanced');
+  const keysText = document.getElementById('onb-keys-text');
+  const step1Next = document.getElementById('onb-step1-next');
+  const onbUsername = document.getElementById('onb-username');
+  const step2Next = document.getElementById('onb-step2-next');
+  const back2 = document.getElementById('onb-back-2');
+  const back3 = document.getElementById('onb-back-3');
+  const modeJoinBtn = document.getElementById('onb-mode-join');
+  const modeCreateBtn = document.getElementById('onb-mode-create');
+  const onbChannel = document.getElementById('onb-channel');
+  const step3Finish = document.getElementById('onb-step3-finish');
+
+  let pendingUsername = '';
+  let pendingChannel = 'main';
+  let _generated = null;
+
+  function setStep(n) {
+    [step1, step2, step3].forEach((s, i) => s.classList.toggle('active', i === n - 1));
+    [d1, d2, d3].forEach((d, i) => {
+      d.classList.remove('done', 'current');
+      d.textContent = '○';
+      if (i < n - 1) { d.classList.add('done'); d.textContent = '●'; }
+      else if (i === n - 1) { d.classList.add('current'); d.textContent = '●'; }
+    });
+  }
+
+  function showWizard() {
+    overlay.classList.remove('hidden');
+    setStep(1);
+    setTimeout(() => genBtn && genBtn.focus(), 50);
+  }
+  function hideWizard() { overlay.classList.add('hidden'); }
+
+  function shouldShow() {
+    if (typeof hasV11Identity === 'function' && hasV11Identity()) return false;
+    if (sessionStorage.getItem('piper-key-skip') === '1') return false;
+    return true;
+  }
+
+  // Step 1: generate identity
+  genBtn.addEventListener('click', async () => {
+    genBtn.disabled = true; genBtn.textContent = 'Generating…';
+    try {
+      const edPair = nacl.sign.keyPair();
+      const xPair = nacl.box.keyPair();
+      const edPrivHex = buf2hex(edPair.secretKey);  // 64 bytes -> 128 hex
+      const xPrivHex = buf2hex(xPair.secretKey);    // 32 bytes -> 64 hex
+      if (!setV11Identity(edPrivHex)) throw new Error('ed25519 setup failed');
+      const xOk = await setX25519IdentityAsync(xPrivHex);
+      if (!xOk) throw new Error('x25519 setup failed');
+      _generated = {
+        ed25519_priv_hex: edPrivHex,
+        x25519_priv_hex: xPrivHex,
+        dot1: _dot1,
+        created_at: new Date().toISOString(),
+      };
+      dot1Preview.textContent = _dot1 || ('ed25519:' + edPrivHex.slice(64, 80) + '…');
+      keysText.value = JSON.stringify(_generated, null, 2);
+      genSuccess.style.display = 'flex';
+      genBtn.style.display = 'none';
+      step1Next.disabled = false;
+      step1Next.focus();
+    } catch (err) {
+      alert('Key generation failed: ' + err.message);
+      genBtn.disabled = false; genBtn.textContent = 'Generate keys';
+    }
+  });
+
+  advToggle.addEventListener('click', () => {
+    advBlock.classList.toggle('open');
+    advToggle.textContent = advBlock.classList.contains('open')
+      ? '⌃ Hide raw keys'
+      : '⌄ Advanced (show raw keys)';
+  });
+
+  backupBtn.addEventListener('click', () => {
+    if (!_generated) return;
+    const blob = new Blob([JSON.stringify(_generated, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'piperchat-keys-' + (_generated.dot1 || 'backup').replace(/:/g, '-') + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  step1Next.addEventListener('click', () => {
+    setStep(2);
+    setTimeout(() => onbUsername.focus(), 50);
+  });
+
+  // Step 2: username
+  function validUsername(v) { return /^[a-z0-9][a-z0-9-]{1,31}$/i.test(v); }
+  onbUsername.addEventListener('input', () => {
+    step2Next.disabled = !validUsername(onbUsername.value.trim());
+  });
+  onbUsername.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !step2Next.disabled) step2Next.click();
+  });
+  back2.addEventListener('click', () => setStep(1));
+  step2Next.addEventListener('click', () => {
+    pendingUsername = onbUsername.value.trim().toLowerCase();
+    setStep(3);
+    setTimeout(() => onbChannel.focus(), 50);
+    step3Finish.disabled = !onbChannel.value.trim();
+  });
+
+  // Step 3: channel
+  modeJoinBtn.addEventListener('click', () => {
+    modeJoinBtn.classList.add('active'); modeCreateBtn.classList.remove('active');
+    onbChannel.placeholder = 'main';
+  });
+  modeCreateBtn.addEventListener('click', () => {
+    modeCreateBtn.classList.add('active'); modeJoinBtn.classList.remove('active');
+    onbChannel.placeholder = 'my-channel';
+    onbChannel.value = '';
+    onbChannel.focus();
+    step3Finish.disabled = true;
+  });
+  onbChannel.addEventListener('input', () => {
+    step3Finish.disabled = !onbChannel.value.trim();
+  });
+  onbChannel.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !step3Finish.disabled) step3Finish.click();
+  });
+  back3.addEventListener('click', () => setStep(2));
+  step3Finish.addEventListener('click', () => {
+    pendingChannel = onbChannel.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 32) || 'main';
+    hideWizard();
+    if (typeof updateKeyBanner === 'function') updateKeyBanner();
+    if (typeof switchChannel === 'function' && pendingChannel !== activeChannel) {
+      if (typeof addChannelIfNew === 'function') addChannelIfNew(pendingChannel);
+      switchChannel(pendingChannel);
+    }
+    if (typeof initUsernameBanner === 'function') initUsernameBanner();
+    if (pendingUsername) {
+      const ui = document.getElementById('username-input');
+      if (ui) {
+        ui.value = pendingUsername;
+        if (typeof claimUsername === 'function') {
+          Promise.resolve(claimUsername()).catch(() => {});
+        }
+      }
+    }
+    const msgInput = document.getElementById('msg-input');
+    if (msgInput) setTimeout(() => msgInput.focus(), 100);
+  });
+
+  if (shouldShow()) showWizard();
+  else hideWizard();
+})();
+
+// ── v1.5 Web Push subscription ──────────────────────────────────────────────
+(function () {
+  const btn = document.getElementById('push-btn');
+  if (!btn) return;
+  const supported = ('serviceWorker' in navigator) && ('PushManager' in window) && (typeof Notification !== 'undefined');
+  if (!supported) return;
+
+  function urlBase64ToUint8Array(b64) {
+    const padding = '='.repeat((4 - b64.length % 4) % 4);
+    const s = (b64 + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(s);
+    const arr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+    return arr;
+  }
+
+  let _reg = null;
+  async function getRegistration() {
+    if (_reg) return _reg;
+    try {
+      _reg = await navigator.serviceWorker.register('/chat/sw.js', { scope: '/chat/' });
+      return _reg;
+    } catch (e) {
+      console.warn('[push] service worker registration failed:', e);
+      return null;
+    }
+  }
+
+  function setEnabledUI(enabled) {
+    btn.style.color = enabled ? 'var(--accent)' : 'var(--muted)';
+    btn.title = enabled ? 'push enabled (click to disable)' : 'enable push notifications';
+  }
+
+  async function isSubscribed() {
+    const reg = await getRegistration();
+    if (!reg) return false;
+    const sub = await reg.pushManager.getSubscription();
+    return !!sub;
+  }
+
+  async function subscribe() {
+    if (typeof hasV11Identity !== 'function' || !hasV11Identity()) {
+      alert('Generate your keys first (refresh and use the onboarding wizard).');
+      return;
+    }
+    const reg = await getRegistration();
+    if (!reg) { alert('Service worker registration failed.'); return; }
+    let vapidResp;
+    try {
+      vapidResp = await fetch('/chat/push/vapid-public-key');
+    } catch (e) {
+      alert('Could not reach push endpoint.');
+      return;
+    }
+    if (!vapidResp.ok) {
+      alert('Push not configured on this server.');
+      return;
+    }
+    const { publicKey } = await vapidResp.json();
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') { alert('Notification permission denied.'); return; }
+    let sub;
+    try {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    } catch (e) {
+      alert('Browser refused push subscription: ' + e.message);
+      return;
+    }
+    const subJson = sub.toJSON();
+    await fetch('/chat/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dot1: _dot1, subscription: subJson }),
+    });
+    setEnabledUI(true);
+  }
+
+  async function unsubscribe() {
+    const reg = await getRegistration();
+    if (!reg) return;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) { setEnabledUI(false); return; }
+    try {
+      await fetch('/chat/push/unsubscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dot1: _dot1, endpoint: sub.endpoint }),
+      });
+    } catch (_) {}
+    await sub.unsubscribe();
+    setEnabledUI(false);
+  }
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      if (await isSubscribed()) await unsubscribe();
+      else                       await subscribe();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // Reveal the button only when the server supports push.
+  fetch('/chat/push/vapid-public-key').then(r => {
+    if (r.ok) {
+      btn.style.display = '';
+      isSubscribed().then(setEnabledUI);
+    }
+  }).catch(() => {});
+})();
 </script>
 </body>
 </html>
