@@ -1043,6 +1043,95 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // ── v1.6 one-time prekeys (forward secrecy) ────────────────────────────────
+  // Owner publishes a batch of X25519 prekey *publics* (signed). Sender
+  // atomically claims one. Recipient deletes the matched private locally on
+  // successful decrypt. Server never holds prekey privates.
+
+  // POST /prekeys/:dot1  → owner publishes a batch
+  //   body: { ed25519_pub, prekeys: [{prekey_id, x25519_pub, sig}, ...] }
+  //   each sig = ed25519_sign(priv, "prekey:<dot1>:<prekey_id>:<x25519_pub>")
+  const prekeyOwnerMatch = p.match(/^\/prekeys\/(dot1(?::|%3A)[0-9a-fA-F]{16})$/);
+  if (prekeyOwnerMatch && req.method === 'POST') {
+    const dot1 = decodeURIComponent(prekeyOwnerMatch[1]).toLowerCase();
+    let body;
+    try { body = JSON.parse((await readBody(req)).toString('utf8')); }
+    catch (_) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'invalid JSON' })); return; }
+
+    if (typeof body.ed25519_pub !== 'string' || body.ed25519_pub.length !== 64) {
+      res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'ed25519_pub must be 64 hex chars' })); return;
+    }
+    if (!Array.isArray(body.prekeys) || body.prekeys.length === 0 || body.prekeys.length > 500) {
+      res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'prekeys must be a non-empty array (max 500 per call)' })); return;
+    }
+    // Confirm ed25519_pub actually owns this dot1 via username registry.
+    const owner = db.getDb().prepare('SELECT * FROM usernames WHERE ed25519_pub = ? AND dot1 = ? LIMIT 1').get(body.ed25519_pub, dot1);
+    if (!owner) {
+      res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'ed25519_pub does not own dot1 — claim a username for this identity first' })); return;
+    }
+    // Validate + verify each prekey signature.
+    const validated = [];
+    let abortReason = null;
+    for (const pk of body.prekeys) {
+      if (typeof pk.prekey_id !== 'string'  || !/^[0-9a-f]{16,64}$/.test(pk.prekey_id))                          { abortReason = 'each prekey_id must be 16-64 hex chars'; break; }
+      if (typeof pk.x25519_pub !== 'string' || pk.x25519_pub.length !== 64 || !/^[0-9a-f]+$/.test(pk.x25519_pub)) { abortReason = 'each x25519_pub must be 64 hex chars'; break; }
+      if (typeof pk.sig !== 'string'        || pk.sig.length !== 128 || !/^[0-9a-f]+$/.test(pk.sig))             { abortReason = 'each sig must be 128 hex chars'; break; }
+      const bytes = Buffer.from(`prekey:${dot1}:${pk.prekey_id}:${pk.x25519_pub}`, 'utf8');
+      let ok = false;
+      try { ok = nacl.sign.detached.verify(bytes, Buffer.from(pk.sig, 'hex'), Buffer.from(body.ed25519_pub, 'hex')); } catch (_) {}
+      if (!ok) { abortReason = `prekey ${pk.prekey_id} sig invalid`; break; }
+      validated.push(pk);
+    }
+    if (abortReason) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: abortReason }));
+      return;
+    }
+    const r = db.publishPrekeys({ dot1, ed25519_pub: body.ed25519_pub, prekeys: validated });
+    res.writeHead(201, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, inserted: r.inserted, total: r.total, unclaimed_remaining: db.countUnclaimedPrekeys(dot1) }));
+    return;
+  }
+
+  // POST /prekeys/:dot1/claim → sender atomically claims one unclaimed prekey
+  //   body: { claimer_dot1? }  (optional; for audit)
+  //   200: { prekey_id, x25519_pub, ed25519_pub, sig, unclaimed_remaining }
+  //   404: { error: 'pool_empty', fallback: 'use static x25519' }
+  const prekeyClaimMatch = p.match(/^\/prekeys\/(dot1(?::|%3A)[0-9a-fA-F]{16})\/claim$/);
+  if (prekeyClaimMatch && req.method === 'POST') {
+    const dot1 = decodeURIComponent(prekeyClaimMatch[1]).toLowerCase();
+    let body = {};
+    try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (_) {}
+    const claimer = (typeof body.claimer_dot1 === 'string' && /^dot1:[0-9a-f]{16}$/.test(body.claimer_dot1)) ? body.claimer_dot1 : null;
+    const pk = db.claimPrekey({ dot1, claimer_dot1: claimer });
+    if (!pk) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'pool_empty', fallback: 'use static x25519', dot1, unclaimed_remaining: 0 }));
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      prekey_id:           pk.prekey_id,
+      x25519_pub:          pk.x25519_pub,
+      ed25519_pub:         pk.ed25519_pub,
+      sig:                 pk.sig,
+      claimed_at:          pk.claimed_at,
+      unclaimed_remaining: db.countUnclaimedPrekeys(dot1),
+    }));
+    return;
+  }
+
+  // GET /prekeys/:dot1/status → pool health (public read)
+  const prekeyStatusMatch = p.match(/^\/prekeys\/(dot1(?::|%3A)[0-9a-fA-F]{16})\/status$/);
+  if (prekeyStatusMatch && req.method === 'GET') {
+    const dot1 = decodeURIComponent(prekeyStatusMatch[1]).toLowerCase();
+    const unclaimed = db.countUnclaimedPrekeys(dot1);
+    const total     = db.countTotalPrekeys(dot1);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ dot1, unclaimed, total, has_fs: unclaimed > 0 }));
+    return;
+  }
+
   // ── admin / channel-management ──────────────────────────────────────────────
   // Identity is asserted by ed25519 signature over a canonical request bytes:
   //   sig = ed25519_sign(priv, "<verb>:<channel>:<target_or_'-'>:<ts_unix_ms>")
