@@ -1,10 +1,29 @@
 # piperchat
 
-**v1.2 — sealed body** | X25519 E2E encrypted messages, ed25519-signed identities, mathpost-mailbox transport
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-green.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/dot-protocol/piperchat?color=blueviolet)](https://github.com/dot-protocol/piperchat/releases)
+[![node ≥22](https://img.shields.io/badge/node-≥22-blue.svg)](https://nodejs.org/)
 
-A minimal P2P chat node. Two browsers, one message, no server in the middle that owns your data. Each node holds its own message history. Peers sync documents directly using [iroh](https://github.com/n0-computer/iroh) — a Rust-based P2P document layer that works across NAT without a relay you don't control. When iroh is unavailable (firewalled network, CI), the server falls back to SSE relay mode and chat still works.
+**v1.4 — compressed wire** | X25519 E2E encryption + ed25519-signed identities + zstd-with-shared-dictionary compression
+
+> Two browsers, one message, no server in the middle that owns your data.
+
+A minimal P2P chat node. Each node holds its own message history. Peers sync documents directly using [iroh](https://github.com/n0-computer/iroh) — a Rust-based P2P document layer that works across NAT without a relay you don't control. When iroh is unavailable (firewalled network, CI), the server falls back to SSE relay mode and chat still works.
 
 No accounts. No telemetry. No external services required to start.
+
+### v1.4 benchmarks (measured on the included test suite)
+
+| Message size class | Sample count | Wire reduction vs v1.2 |
+|---|---:|---:|
+| Meaningful (≥100B raw) | 5 | **−34.8%** |
+| Mixed corpus | 60 | **median 1.62× compression ratio** |
+| Round-trip latency p99 (compress + decompress) | — | **0.68 ms** on Apple Silicon |
+| Short (<30B raw — frame-overhead loss, by design) | 3 | +35.5% |
+
+zstd-level-3 with a 64KB shared dictionary trained on real piperchat traffic, applied *before* AES-256-GCM. The `comp` field is signed in the ed25519 canonical bytes — cannot be stripped or downgraded. Fully backwards-compatible: v1.0–v1.3 clients keep working unchanged.
+
+See [CHANGELOG.md](CHANGELOG.md#140--2026-05-16) for the v1.4 threat model + tests, and [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format spec.
 
 ## run it
 
