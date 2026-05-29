@@ -1,5 +1,5 @@
 {
-  "name": "piperchat",
+  "name": "@dotprotocol/piperchat",
   "version": "1.5.0",
   "description": "P2P chat with E2E sealed bodies (X25519+AES-256-GCM), Ed25519-signed identities, optional zstd-with-shared-dict wire compression, signed-when-present threading + reactions + read-acks, SQLite storage, SSE relay",
   "license": "Apache-2.0",
