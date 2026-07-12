@@ -8,6 +8,40 @@ Versioning: Semantic Versioning (https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [Unreleased] — 2026-07
+
+### Changed — consolidated pipernet + piedpiper.fun into this repo
+
+- **Repo renamed `piperchat` → `piedpiper`** on GitHub
+  (`dot-protocol/piedpiper`). This CHANGELOG, the chat app, and the
+  `piperchat` npm package name/internal identifiers (`PiperClient`, the
+  `piperchat:*` postMessage events, the pm2 process name, the Docker volume)
+  are unchanged by the rename — see `AGENTS.md` for why those stay as-is.
+- **Folded in `pipernet`** (the underlying federated, agent-native wire
+  protocol — Ed25519 identity, DOTdrop v4 spec, Python reference CLI,
+  compression research lab) as [`protocol/`](protocol/), with its git
+  history preserved. Previously a separate repo
+  (`dot-protocol/pipernet`); that repo now points here.
+- **Folded in the `piedpiper.fun` landing site source** as [`site/`](site/),
+  with its git history preserved. Previously a separate repo
+  (`dot-protocol/piedpiper-fun`); that repo now points here.
+- **Added `AGENTS.md`** — build/test commands and conventions per component,
+  for AI agents and contributors working across the three trees.
+- No functional/protocol changes to the chat app in this pass. `protocol/`
+  and `site/` each keep their own `README.md`, `CHANGELOG.md` (where
+  present), and license — this repo is now multi-license (root Apache-2.0,
+  `protocol/` MIT, `site/` MIT); see the root README's License section.
+
+### Why one repo
+
+Three previously-separate repos were the same public product
+(`piedpiper.fun`, $PIPER, @dotpiedpiper) split across three GitHub
+addresses, none of them individually legible enough to point someone at.
+Consolidating into one repo — chat app at root, protocol and site as clearly
+labeled subtrees — trades "technically separable" for "actually findable."
+
+---
+
 ## [1.5.0] — 2026-05-17
 
 ### Added — embed mode, theming, channel admin + RBAC
