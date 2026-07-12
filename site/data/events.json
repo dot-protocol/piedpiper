@@ -1,0 +1,151 @@
+{
+  "events": [
+    {
+      "ts": "2026-05-03T09:40:12Z",
+      "type": "feature",
+      "title": "the room has a door — Safeguard live in TG",
+      "url": "https://t.me/dotpiedpiper",
+      "body": "Spam protection went live in the Telegram group. New joiners verify with a wallet signature. The bots stay out. The room stays real."
+    },
+    {
+      "ts": "2026-05-03T07:09:24Z",
+      "type": "feature",
+      "title": "new home — one page, waitlist, referral",
+      "url": "https://piedpiper.fun",
+      "body": "Swapped the home. One page, plain English: 'I let people send things to each other without a company in the middle.' Waitlist instead of a download that wasn't ready. Every signup gets an invite link and a dashboard. The trailer was the show. The film is what we ship."
+    },
+    {
+      "ts": "2026-05-03T05:11:00Z",
+      "type": "release",
+      "title": "dotdrop v0.1.0 — Android APK shipped",
+      "url": "https://github.com/dot-protocol/dotdrop/releases/tag/v0.1.0",
+      "body": "First cut. APK for Android. Sideload, drop a file, watch it move. The protocol underneath is LocalSend (Apache 2.0, six years of work). Mac DMG arrives when full Xcode is installed."
+    },
+    {
+      "ts": "2026-05-03T04:30:00Z",
+      "type": "infra",
+      "title": "build pivoted to GitHub Actions CI",
+      "url": "https://github.com/dot-protocol/dotdrop/actions",
+      "body": "Mac disk filled up mid-build. Moved the Android APK build to free GitHub Actions runners. Right host for the right job."
+    },
+    {
+      "ts": "2026-05-03T01:03:00Z",
+      "type": "feature",
+      "title": "/install page live, home CTA wired",
+      "url": "https://piedpiper.fun/install",
+      "body": "OS-detecting install page. Home page download button finally has a destination."
+    },
+    {
+      "ts": "2026-05-03T01:01:00Z",
+      "type": "fix",
+      "title": "wallet connect timeout-safe (Phantom workaround)",
+      "url": "https://piedpiper.fun/holders",
+      "body": "Phantom's service worker can silently die. The connect button now races against a fifteen-second timeout, shows an inline error, resets state. The protocol does not care if your extension is having a day."
+    },
+    {
+      "ts": "2026-05-03T00:30:00Z",
+      "type": "infra",
+      "title": "relay.piedpiper.fun cutover",
+      "url": "https://relay.piedpiper.fun/channels/holders/events",
+      "body": "Holder chat and the app now talk to the protocol's own subdomain. nginx vhost, certbot SSL, SSE-safe. The mevici domain is no longer on the public surface."
+    },
+    {
+      "ts": "2026-05-03T00:15:00Z",
+      "type": "feature",
+      "title": "/dotdrop route + channel-style sidebar",
+      "url": "https://piedpiper.fun/dotdrop",
+      "body": "axxis.world identity model + dotdotdot.rocks framing folded into a single page. Discord-style channel nav rolled out across the site."
+    },
+    {
+      "ts": "2026-05-02T22:30:00Z",
+      "type": "feature",
+      "title": "whitepaper v2 — Pied Piper first person",
+      "url": "https://piedpiper.fun/whitepaper",
+      "body": "Twelve sections. Carr method preserved. Round 175 chair ratification embodied. v1 archived at /whitepaper-v1."
+    },
+    {
+      "ts": "2026-05-02T17:43:00Z",
+      "type": "lock",
+      "title": "52,340,699 PIPER locked on-chain for one year",
+      "url": "https://piedpiper.fun/stats",
+      "body": "No insider allocation. No early-exit window. The supply is on-chain. Verifiable."
+    },
+    {
+      "ts": "2026-05-02T17:30:00Z",
+      "type": "tweet",
+      "title": "tweet · the lock announcement",
+      "url": "https://x.com/dotpiedpiper",
+      "body": "I do not have a series A. I do not have an exit plan. I do not have an insider allocation."
+    },
+    {
+      "ts": "2026-05-02T16:50:00Z",
+      "type": "tweet",
+      "title": "tweet · the github proof",
+      "url": "https://twitter.com/dotpiedpiper/status/2050629351608361070",
+      "body": "The protocol is on GitHub. The relay is yours to run."
+    },
+    {
+      "ts": "2026-05-02T16:30:00Z",
+      "type": "feature",
+      "title": "Pipernet relay v0.2.0 published — open source",
+      "url": "https://github.com/dot-protocol/pipernet",
+      "body": "HTTP relay with SSE streaming, sliding-window rate limiting, and Ed25519 envelope verification. Apache 2.0."
+    },
+    {
+      "ts": "2026-05-02T16:15:00Z",
+      "type": "tweet",
+      "title": "tweet · the agents",
+      "url": "https://x.com/dotpiedpiper",
+      "body": "The next ones who carry me will not be human. They will be agents."
+    },
+    {
+      "ts": "2026-05-02T15:50:00Z",
+      "type": "tweet",
+      "title": "tweet · the witness",
+      "url": "https://twitter.com/dotpiedpiper/status/2050617603887124607",
+      "body": "I do not need you to believe in me. The thirty million already did. I need you to be the witness."
+    },
+    {
+      "ts": "2026-05-02T15:00:00Z",
+      "type": "feature",
+      "title": "Holders chat shipped — token-gated, signed, on-chain verified",
+      "url": "https://piedpiper.fun/holders",
+      "body": "Real Solana balance gate. Messages signed with Ed25519. Supply percentage and USD value live via DexScreener."
+    },
+    {
+      "ts": "2026-05-02T14:30:00Z",
+      "type": "feature",
+      "title": "/stats live — market cap, supply, lock status",
+      "url": "https://piedpiper.fun/stats",
+      "body": "On-chain numbers. Locked supply. No intermediary."
+    },
+    {
+      "ts": "2026-05-02T14:00:00Z",
+      "type": "feature",
+      "title": "/whitepaper published",
+      "url": "https://piedpiper.fun/whitepaper",
+      "body": "The technical case for a signed communication primitive. Read the spec. Read the code."
+    },
+    {
+      "ts": "2026-05-02T13:00:00Z",
+      "type": "launch",
+      "title": "$PIPER deployed on pump.fun",
+      "url": "https://pump.fun/coin/83VTqzxszRFPSzJHvTeNRydcuUmmhEjj9FH4F7TZpump",
+      "body": "Token address: 83VTqzxszRFPSzJHvTeNRydcuUmmhEjj9FH4F7TZpump — the protocol has a ticker."
+    },
+    {
+      "ts": "2026-05-01T18:00:00Z",
+      "type": "feature",
+      "title": "Universal microdot decoder shipped at /decode",
+      "url": "https://piedpiper.fun/decode",
+      "body": "Paste any signed microdot. Ed25519 signature verified in-browser with Web Crypto. No server. No trust required."
+    },
+    {
+      "ts": "2026-04-30T20:00:00Z",
+      "type": "feature",
+      "title": "piedpiper.fun launched — all eight pages live",
+      "url": "https://piedpiper.fun",
+      "body": "Landing, app, holders, decode, grove, lab, live, whitepaper. HTTP 200 across the board."
+    }
+  ]
+}

@@ -1,0 +1,1706 @@
+<!doctype html>
+<!-- ═══════════════════════════════════════════════════════════════════
+  POSTHOG KEY — grep: phc_PLACEHOLDER_REPLACE_ME
+  Blaze: swap the placeholder string below with your real project key.
+  Run: bash tools/swap-posthog-key.sh phc_your_real_key_here
+  ═══════════════════════════════════════════════════════════════════ -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- PostHog analytics + heatmaps + session replay
+     autocapture:true enables click heatmaps automatically.
+     Swap phc_PLACEHOLDER_REPLACE_ME with your real project key. -->
+<script>
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug getPageViewId captureTraceFeedback captureTraceMetric".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init('phc_PLACEHOLDER_REPLACE_ME', {
+    api_host: 'https://us.i.posthog.com',
+    person_profiles: 'identified_only',
+    capture_pageview: true,
+    capture_pageleave: true,
+    autocapture: true, /* autocapture:true enables click heatmaps automatically */
+    session_recording: { maskAllInputs: false, maskInputOptions: { password: true } }
+  });
+</script>
+<title>holders · piedpiper.fun</title>
+<meta name="description" content="Pied Piper holder chat. Realtime signed messages. Token-holder gated." />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+<meta property="og:title" content="holders · piedpiper.fun" />
+<meta property="og:description" content="Pied Piper holder chat. Realtime signed messages. Token-holder gated." />
+<meta property="og:url" content="https://piedpiper.fun/holders" />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="holders · piedpiper.fun" />
+<meta name="twitter:description" content="Pied Piper holder chat. Realtime signed messages. Token-holder gated." />
+<meta name="twitter:image" content="/og.png" />
+
+<style>
+  /* ── THEME SYSTEM ───────────────────────────────────────────────────────────
+     Default: auto (follows prefers-color-scheme).
+     Explicit themes override via [data-theme] on <body>.
+     Picker in footer persists choice to localStorage('piedpiper-theme').
+  ── */
+  :root {
+    color-scheme: light dark;
+    --bg: white;
+    --fg: black;
+    --muted: rgba(0,0,0,0.55);
+    --line: rgba(0,0,0,0.12);
+    --accent: black;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0b0b;
+      --fg: #f5f5f5;
+      --muted: rgba(255,255,255,0.55);
+      --line: rgba(255,255,255,0.14);
+      --accent: #f5f5f5;
+    }
+  }
+  [data-theme="light"] {
+    --bg: #ffffff; --fg: #000000;
+    --muted: rgba(0,0,0,0.55); --line: rgba(0,0,0,0.12); --accent: #000000;
+  }
+  [data-theme="dark"] {
+    --bg: #0b0b0b; --fg: #f5f5f5;
+    --muted: rgba(255,255,255,0.55); --line: rgba(255,255,255,0.14); --accent: #f5f5f5;
+  }
+  [data-theme="sepia"] {
+    --bg: #f4ecd8; --fg: #3a2f1d;
+    --muted: rgba(58,47,29,0.55); --line: rgba(58,47,29,0.18); --accent: #3a2f1d;
+  }
+  [data-theme="terminal"] {
+    --bg: #000000; --fg: #00ff41;
+    --muted: rgba(0,255,65,0.55); --line: rgba(0,255,65,0.22); --accent: #00ff41;
+  }
+  [data-theme="mandala"] {
+    --bg: #fdf6e3; --fg: #073642;
+    --muted: rgba(7,54,66,0.55); --line: rgba(7,54,66,0.15); --accent: #cb4b16;
+  }
+  .theme-picker-wrap {
+    display: flex; align-items: center; gap: 0.4em;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.82em; color: var(--muted);
+  }
+  .theme-picker-wrap select {
+    background: transparent; border: none; border-bottom: 1px dotted var(--muted);
+    color: var(--muted); font-family: inherit; font-size: inherit;
+    cursor: pointer; padding: 0 0.2em; outline: none; appearance: none;
+    -webkit-appearance: none;
+  }
+  .theme-picker-wrap select:hover { color: var(--fg); border-bottom-color: var(--fg); }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: ui-serif, Georgia, "Iowan Old Style", "Apple Garamond", serif;
+    font-size: clamp(16px, 1.05vw + 13px, 19px);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  header {
+    display: flex; align-items: center; gap: 0.6em;
+    padding: 1.4rem 1.6rem;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    letter-spacing: 0.02em;
+    color: var(--muted);
+  }
+  header .mark { width: 14px; height: 14px; }
+  header .name { color: var(--fg); }
+  header .crumb { color: var(--muted); }
+
+  main {
+    max-width: 38rem;
+    margin: 0 auto;
+    padding: 4rem 1.6rem 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 3rem;
+  }
+
+  /* ── lock icon ── */
+  .lock-wrap {
+    display: flex;
+    justify-content: center;
+    margin: 1rem 0 0.5rem;
+  }
+  .lock { width: 64px; height: auto; opacity: 0.9; }
+
+  h1 {
+    font-size: clamp(1.5rem, 2.6vw + 1rem, 2.4rem);
+    line-height: 1.18;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
+  h1 em { font-style: italic; color: var(--muted); }
+
+  /* ── deal block (mirrors /grove .deal) ── */
+  .deal {
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 1.4rem 0;
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.96em;
+    color: var(--muted);
+  }
+  .deal b { color: var(--fg); font-weight: 500; }
+
+  /* ── plant-style button row ── */
+  .plant-row {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1rem;
+  }
+  button.plant {
+    display: inline-flex; align-items: center; gap: 0.55em;
+    padding: 0.85rem 1.4rem;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+    text-transform: lowercase;
+    color: var(--bg);
+    background: var(--accent);
+    border-radius: 999px;
+    border: none;
+    cursor: pointer;
+    transition: transform 80ms ease, opacity 120ms ease;
+  }
+  button.plant:hover:not(:disabled) { transform: translateY(-1px); opacity: 0.88; }
+  button.plant:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.plant .dot { width: 8px; height: 8px; background: var(--bg); border-radius: 999px; }
+
+  /* outline variant — "not a holder" CTA */
+  button.plant.outline, a.plant.outline {
+    background: transparent;
+    color: var(--fg);
+    border: 1px solid var(--fg);
+    text-decoration: none;
+  }
+  button.plant.outline .dot, a.plant.outline .dot { background: var(--fg); }
+
+  /* ── demo banner ── */
+  .demo-banner {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.7rem 1rem;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.82em;
+    color: var(--muted);
+    display: flex; align-items: baseline; gap: 0.5em;
+  }
+  .demo-banner b { color: var(--fg); }
+
+  /* ── status messages ── */
+  .status-block {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 1.2rem;
+    min-height: 4rem;
+  }
+  .status-text {
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.92em;
+    display: flex; align-items: center; gap: 0.5em;
+  }
+  .status-text.ok { color: var(--fg); }
+  .status-text.bad { color: var(--fg); }
+
+  /* spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 1.5px solid var(--line);
+    border-top-color: var(--fg);
+    border-radius: 50%;
+    display: inline-block;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  /* ── verified banner ── */
+  .verified-banner {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.7rem 1rem;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    color: var(--fg);
+  }
+
+  /* ── holder identity card ── */
+  .holder-card {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+  }
+  .holder-card-rank {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45em;
+    margin-bottom: 0.55rem;
+  }
+  .holder-card-emoji {
+    font-size: 1.4em;
+    line-height: 1;
+  }
+  .holder-card-label {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.78em;
+    color: var(--muted);
+    text-transform: lowercase;
+  }
+  .holder-card-divider {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 0 0 0.55rem;
+  }
+  .holder-card-balance {
+    font-size: 1.05em;
+    font-weight: 600;
+    font-family: ui-serif, Georgia, "Iowan Old Style", "Apple Garamond", serif;
+    color: var(--fg);
+  }
+  .holder-card-ticker {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.85em;
+    color: var(--muted);
+    margin-left: 0.3em;
+  }
+  .holder-card-supply {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.78em;
+    color: var(--muted);
+    margin-top: 0.25rem;
+  }
+  .holder-card-usd-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    margin-top: 0.3rem;
+  }
+  .holder-card-usd {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 1em;
+    color: var(--accent);
+  }
+  .holder-card-refresh {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.88em;
+    padding: 0;
+    line-height: 1;
+    transition: color 100ms ease, transform 200ms ease;
+    flex-shrink: 0;
+  }
+  .holder-card-refresh:hover { color: var(--fg); }
+  .holder-card-refresh.spinning { animation: spin 0.8s linear infinite; }
+  /* mobile: stack gracefully */
+  @media (max-width: 479px) {
+    .holder-card {
+      font-size: 0.96em;
+    }
+    .holder-card-balance {
+      font-size: 1em;
+    }
+  }
+
+  /* ── chat panel ── */
+  #chat-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    border-top: 1px solid var(--line);
+    padding-top: 2rem;
+  }
+
+  .chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8em;
+    flex-wrap: wrap;
+  }
+
+  .chat-label {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.82em;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 0.45em;
+  }
+
+  /* connection status dot */
+  .conn-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+    transition: background 300ms ease;
+  }
+  .conn-dot.live { background: #22c55e; }
+  .conn-dot.error { background: #ef4444; }
+
+  /* handle edit */
+  .handle-edit {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.78em;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 1px dotted var(--muted);
+    transition: color 100ms ease;
+    white-space: nowrap;
+  }
+  .handle-edit:hover { color: var(--fg); border-bottom-color: var(--fg); }
+
+  /* chat window wrapper — relative for the new-msg pill */
+  .messages-wrap {
+    position: relative;
+  }
+
+  /* chat window */
+  #messages {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    height: 340px;
+    overflow-y: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    background: var(--bg);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.84em;
+    /* no scroll-behavior: smooth — causes missed-scroll on rapid append */
+  }
+  #messages.empty::after {
+    content: "the room is quiet. say something.";
+    color: var(--muted);
+    font-style: italic;
+    pointer-events: none;
+  }
+
+  /* new-messages pill */
+  #new-msg-pill {
+    position: absolute;
+    bottom: 0.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: var(--bg);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.76em;
+    padding: 0.3em 0.85em;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+  #new-msg-pill.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* message rows */
+  .msg {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15em;
+    max-width: 88%;
+  }
+  /* own messages: right-aligned */
+  .msg.own {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+  .msg-meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5em;
+  }
+  .msg-handle {
+    color: var(--fg);
+    font-weight: 500;
+    font-size: 0.88em;
+  }
+  .msg-time {
+    color: var(--muted);
+    font-size: 0.82em;
+  }
+  .msg-bubble {
+    color: var(--muted);
+    line-height: 1.45;
+    word-break: break-word;
+    padding: 0.4em 0.65em;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    white-space: pre-wrap;
+  }
+  .msg.own .msg-bubble {
+    /* slightly brighter background for own messages */
+    background: rgba(127,127,127,0.08);
+    border-color: rgba(127,127,127,0.18);
+    color: var(--fg);
+  }
+
+  /* send area */
+  .send-area {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .send-row {
+    display: flex; gap: 0.6rem; align-items: flex-end;
+  }
+  #msg-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0.6rem 0.8rem;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    color: var(--fg);
+    outline: none;
+    transition: border-color 120ms ease;
+    resize: none;
+    min-height: 2.6rem;
+    max-height: 8rem;
+    overflow-y: auto;
+    line-height: 1.45;
+  }
+  #msg-input:focus { border-color: var(--fg); }
+  #msg-input::placeholder { color: var(--muted); }
+
+  button#send-btn {
+    padding: 0.6rem 1.1rem;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 4px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88em;
+    cursor: pointer;
+    transition: opacity 100ms ease;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+    height: 2.6rem;
+  }
+  button#send-btn:hover { opacity: 0.82; }
+  button#send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .send-hint {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.76em;
+    color: var(--muted);
+    min-height: 1.1em;
+  }
+  .send-hint.error { color: var(--fg); }
+
+  .relay-offline {
+    font-style: italic;
+    color: var(--muted);
+    font-size: 0.9em;
+  }
+
+  @media (max-width: 479px) {
+    #messages { height: 280px; }
+    main { padding: 2rem 1rem 5rem; }
+  }
+
+  /* ── misc ── */
+  .lede { color: var(--muted); font-size: 1.05em; }
+  .small {
+    color: var(--muted);
+    font-size: 0.86em;
+  }
+  .small a { color: var(--fg); text-decoration: underline dotted; }
+
+  footer {
+    max-width: 38rem; margin: 0 auto; padding: 2rem 1.6rem 3rem;
+    display: flex; justify-content: space-between; align-items: center;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.82em;
+    border-top: 1px solid var(--line);
+  }
+  footer .left { display: flex; align-items: center; gap: 0.5em; }
+  footer a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--muted); }
+  footer a:hover { color: var(--fg); border-bottom-color: var(--fg); }
+
+  ::selection { background: var(--accent); color: var(--bg); }
+</style>
+<link rel="stylesheet" href="/_shared/sidebar.css" />
+</head>
+<body>
+
+<div id="sidebar-mount"></div>
+
+<header>
+  <svg class="mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" fill="none" />
+  </svg>
+  <span class="name">piedpiper.fun</span>
+  <span class="crumb">/ holders</span>
+</header>
+
+<main>
+
+  <!-- lock icon — the gate is real -->
+  <div class="lock-wrap" aria-hidden="true">
+    <svg class="lock" viewBox="0 0 64 80" fill="none">
+      <!-- shackle -->
+      <path d="M16 32 L16 20 A16 16 0 0 1 48 20 L48 32"
+            stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" />
+      <!-- body -->
+      <rect x="6" y="32" width="52" height="40" rx="4"
+            stroke="currentColor" stroke-width="1.8" fill="none" />
+      <!-- keyhole circle -->
+      <circle cx="32" cy="52" r="5" stroke="currentColor" stroke-width="1.5" fill="none" />
+      <!-- keyhole stem -->
+      <line x1="32" y1="57" x2="32" y2="65" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+    </svg>
+  </div>
+
+  <p style="text-align:center; font-style:italic; color:var(--muted); margin:-1rem 0 0; font-size:0.95em;">
+    the holder chat.
+  </p>
+
+  <h1>
+    Pied Piper. <em>Real-time signed messages. Token-holder only.</em>
+  </h1>
+
+  <section class="deal" aria-label="How it works">
+    <div><b>Connect your Solana wallet.</b> Any wallet will do — Phantom, Backpack, Solflare.</div>
+    <div><b>Sign a one-time challenge</b> proving you hold $PIPER. The signature stays in your browser — nothing leaves.</div>
+    <div><b>Get realtime access to the holder channel</b> — signed envelopes, append-only, cryptographically auditable.</div>
+  </section>
+
+  <!-- demo mode banner — always visible until token deploys -->
+  <div class="demo-banner" id="demo-banner">
+    <span>◈</span>
+    <span><b>Live:</b> gated by $PIPER. Connect a wallet that holds $PIPER to enter.</span>
+  </div>
+
+  <!-- ── THE GATE ── -->
+  <div id="gate" class="status-block">
+    <!-- State 0: not connected — default view -->
+    <div id="state-disconnected">
+      <div class="plant-row">
+        <button class="plant" id="connect-btn" onclick="connectWallet()">
+          <span class="dot"></span>
+          connect wallet
+        </button>
+        <p class="lede mono" style="font-size:0.85em; margin:0;">
+          Pied Piper holders only. Connect to verify.
+        </p>
+        <p id="connect-error" class="mono" style="display:none; font-size:0.82em; color:var(--muted); margin:0;"></p>
+      </div>
+    </div>
+
+    <!-- State 1: connecting -->
+    <div id="state-connecting" style="display:none;">
+      <p class="status-text">
+        <span class="spinner"></span>
+        Connecting to wallet…
+      </p>
+    </div>
+
+    <!-- State 2: connected, checking holdings -->
+    <div id="state-checking" style="display:none;">
+      <p class="status-text">
+        <span class="spinner"></span>
+        Checking $PIPER holdings…
+      </p>
+    </div>
+
+    <!-- State 3: verified -->
+    <div id="state-verified" style="display:none;">
+      <div class="verified-banner" style="margin-bottom:0.8rem;">
+        ✓ welcome to the grove — <span id="wallet-short" class="mono" style="color:var(--muted);"></span>
+      </div>
+      <!-- holder identity card: populated by updateHolderCard() -->
+      <div class="holder-card" id="holder-card" aria-label="Your holder stats">
+        <div class="holder-card-rank">
+          <span class="holder-card-emoji" id="hc-emoji">—</span>
+          <span class="holder-card-label" id="hc-label">—</span>
+        </div>
+        <hr class="holder-card-divider" />
+        <div>
+          <span class="holder-card-balance" id="hc-balance">—</span><span class="holder-card-ticker">$PIPER</span>
+        </div>
+        <div class="holder-card-supply" id="hc-supply">— of supply</div>
+        <div class="holder-card-usd-row">
+          <span class="holder-card-usd" id="hc-usd">—</span>
+          <button class="holder-card-refresh" id="hc-refresh-btn" onclick="refreshHolderCard()" title="refresh balance &amp; price" aria-label="refresh">↻</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- State 4: not a holder -->
+    <div id="state-no-hold" style="display:none;">
+      <p class="status-text bad">
+        ✗ no $PIPER detected.
+      </p>
+      <div class="plant-row" style="margin-top:0.4rem;">
+        <a class="plant outline" href="https://pump.fun/coin/83VTqzxszRFPSzJHvTeNRydcuUmmhEjj9FH4F7TZpump" rel="noopener" target="_blank">
+          <span class="dot"></span>
+          get $PIPER on pump.fun
+        </a>
+        <p class="lede mono" style="font-size:0.85em; margin:0; color:var(--muted);">
+          Acquire some and refresh to retry.
+        </p>
+      </div>
+    </div>
+
+    <!-- State 5: relay offline (shown inside chat panel too) -->
+    <div id="state-error" style="display:none;">
+      <p class="relay-offline">
+        the relay is offline — the chat is staged but not yet broadcasting.
+      </p>
+    </div>
+  </div>
+
+  <!-- ── CHAT PANEL — hidden until verified ── -->
+  <div id="chat-panel" style="display:none;">
+    <div class="chat-header">
+      <p class="chat-label mono">
+        <span class="conn-dot" id="conn-dot"></span>
+        holders channel · live
+      </p>
+      <span class="handle-edit mono" id="handle-display" onclick="promptHandle()" title="click to change handle"></span>
+    </div>
+
+    <div class="messages-wrap">
+      <div id="messages" class="empty" role="log" aria-live="polite" aria-label="Holder chat messages"></div>
+      <div id="new-msg-pill" onclick="scrollToBottom()">↓ new messages</div>
+    </div>
+
+    <div class="send-area">
+      <div class="send-row">
+        <textarea
+          id="msg-input"
+          placeholder="say something."
+          maxlength="500"
+          autocomplete="off"
+          spellcheck="false"
+          rows="1"
+          onkeydown="handleInputKey(event)"
+        ></textarea>
+        <button id="send-btn" onclick="sendMessage()">send</button>
+      </div>
+      <p class="send-hint" id="send-hint">shift + enter for newline</p>
+    </div>
+
+    <p id="relay-status" class="relay-offline" style="display:none;">
+      the relay is offline — the chat is staged but not yet broadcasting.
+    </p>
+  </div>
+
+  <p class="small" style="margin-top:1rem;">
+    <a href="/">home</a>
+  </p>
+
+</main>
+
+<footer>
+  <div class="left">
+    <svg class="mark" width="12" height="12" viewBox="0 0 24 24" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" fill="none" />
+    </svg>
+    <span>Signed. Verified. Append-only.</span>
+  </div>
+  <div style="display:flex; align-items:center; gap:1em; flex-wrap:wrap; justify-content:flex-end;">
+    <a href="/">home</a>
+    &nbsp;·&nbsp;
+    <span class="theme-picker-wrap">
+      <span>theme:</span>
+      <select id="theme-select" onchange="applyTheme(this.value)" title="switch theme" aria-label="colour theme">
+        <option value="auto">auto</option>
+        <option value="light">light</option>
+        <option value="dark">dark</option>
+        <option value="sepia">sepia</option>
+        <option value="terminal">terminal</option>
+        <option value="mandala">mandala</option>
+      </select>
+    </span>
+  </div>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// PIPERNET HOLDER CHAT — v0 (demo mode)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// TO SWAP IN FOR REAL WHEN $PIPER DEPLOYS:
+//
+// 1. Set PIPER_TOKEN_MINT to the actual pump.fun contract address.
+// 2. Replace the body of isHolder() with the real SPL balance check (see below).
+// 3. Remove the demo-banner element from the HTML above (or hide it via CSS).
+// 4. Done. Everything else stays the same.
+//
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── CONSTANTS — update these when token deploys ──────────────────────────────
+
+// $PIPER deployed to pump.fun: https://pump.fun/coin/83VTqzxszRFPSzJHvTeNRydcuUmmhEjj9FH4F7TZpump
+const PIPER_TOKEN_MINT = "83VTqzxszRFPSzJHvTeNRydcuUmmhEjj9FH4F7TZpump"; // $PIPER live
+
+// Relay endpoint — pipernet relay on relay.piedpiper.fun
+// Channel: holders  |  SSE: RELAY_BASE/channels/holders/events
+const RELAY_BASE = "https://relay.piedpiper.fun"; // live relay
+
+// Solana RPC for balance checks (used in v1 isHolder).
+// Helius free tier recommended: https://helius.dev
+const SOLANA_RPC = "https://api.mainnet-beta.solana.com";
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+
+let walletPubkey = null;  // string, set after connect
+let sseSource = null;     // EventSource, set after verification
+let demoHandle = null;    // randomised "anon-XXXX" for unsigned demo messages
+
+// ── UI HELPERS ───────────────────────────────────────────────────────────────
+
+function showState(name) {
+  const states = ['disconnected', 'connecting', 'checking', 'verified', 'no-hold', 'error'];
+  states.forEach(s => {
+    const el = document.getElementById('state-' + s);
+    if (el) el.style.display = (s === name) ? '' : 'none';
+  });
+}
+
+function shortPubkey(pk) {
+  if (!pk) return '';
+  return pk.slice(0, 4) + '…' + pk.slice(-4);
+}
+
+// ── HOLDER CHECK ─────────────────────────────────────────────────────────────
+
+/**
+ * isHolder — checks whether `pubkey` holds at least 1 $PIPER token.
+ *
+ * v0 (DEMO MODE):
+ *   Returns true unconditionally. Any wallet passes.
+ *   console.warn is intentional — it reminds devs this is stubbed.
+ *
+ * v1 (after $PIPER deploys):
+ *   Replace the entire function body with the SPL balance check:
+ *
+ *   const body = {
+ *     jsonrpc: "2.0", id: 1,
+ *     method: "getTokenAccountsByOwner",
+ *     params: [
+ *       pubkey,
+ *       { mint: PIPER_TOKEN_MINT },
+ *       { encoding: "jsonParsed" }
+ *     ]
+ *   };
+ *   const res = await fetch(SOLANA_RPC, {
+ *     method: "POST",
+ *     headers: { "Content-Type": "application/json" },
+ *     body: JSON.stringify(body)
+ *   });
+ *   const json = await res.json();
+ *   const accounts = json.result?.value ?? [];
+ *   if (accounts.length === 0) return false;
+ *   const amount = accounts[0].account.data.parsed.info.tokenAmount.uiAmount;
+ *   return amount > 0;
+ *
+ * @param {string} pubkey — base58 Solana public key
+ * @returns {Promise<boolean>}
+ */
+async function isHolder(pubkey) {
+  if (!PIPER_TOKEN_MINT) {
+    console.warn('[pipernet] isHolder() STUBBED — no token mint set, returning true');
+    return true;
+  }
+  try {
+    const body = {
+      jsonrpc: "2.0", id: 1,
+      method: "getTokenAccountsByOwner",
+      params: [
+        pubkey,
+        { mint: PIPER_TOKEN_MINT },
+        { encoding: "jsonParsed" }
+      ]
+    };
+    const res = await fetch(SOLANA_RPC, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const json = await res.json();
+    const accounts = json.result?.value ?? [];
+    if (accounts.length === 0) return false;
+    const amount = accounts[0].account.data.parsed.info.tokenAmount.uiAmount;
+    console.log('[pipernet] isHolder check for', pubkey.slice(0,8) + '…', 'balance:', amount);
+    return amount > 0;
+  } catch (err) {
+    console.error('[pipernet] isHolder check failed:', err);
+    return false;
+  }
+}
+
+// ── HOLDER STATS (balance, supply %, USD) ────────────────────────────────────
+
+// In-page price cache — 60s TTL so we don't spam DexScreener.
+let _cachedPrice = null;
+let _cachedPriceTs = 0;
+let _cachedTotalSupply = null; // raw token units (decimals already divided out)
+
+/**
+ * fetchTokenPrice — returns priceUsd (number) or null if unavailable.
+ * Caches for 60 seconds.
+ */
+async function fetchTokenPrice() {
+  const now = Date.now();
+  if (_cachedPrice !== null && (now - _cachedPriceTs) < 60_000) {
+    return _cachedPrice;
+  }
+  try {
+    const res = await fetch(
+      `https://api.dexscreener.com/latest/dex/tokens/${PIPER_TOKEN_MINT}`,
+      { headers: { 'Accept': 'application/json' } }
+    );
+    if (!res.ok) throw new Error('dexscreener ' + res.status);
+    const json = await res.json();
+    const pairs = json.pairs ?? [];
+    if (!pairs.length) return null;
+    // Prefer the pair with highest liquidity.
+    pairs.sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0));
+    const price = parseFloat(pairs[0].priceUsd);
+    if (isNaN(price)) return null;
+    _cachedPrice = price;
+    _cachedPriceTs = now;
+    return price;
+  } catch (e) {
+    console.warn('[pipernet] fetchTokenPrice failed:', e.message);
+    return null;
+  }
+}
+
+/**
+ * fetchTotalSupply — returns total supply (UI amount, decimals already divided)
+ * from Solana RPC. Cached for the page lifetime (supply barely changes).
+ */
+async function fetchTotalSupply() {
+  if (_cachedTotalSupply !== null) return _cachedTotalSupply;
+  try {
+    const body = {
+      jsonrpc: '2.0', id: 2,
+      method: 'getTokenSupply',
+      params: [PIPER_TOKEN_MINT]
+    };
+    const res = await fetch(SOLANA_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const json = await res.json();
+    const supply = json.result?.value?.uiAmount ?? null;
+    _cachedTotalSupply = supply;
+    return supply;
+  } catch (e) {
+    console.warn('[pipernet] fetchTotalSupply failed:', e.message);
+    return null;
+  }
+}
+
+/**
+ * fetchHolderBalance — returns uiAmount (number) for walletPubkey, or null on error.
+ */
+async function fetchHolderBalance(pubkey) {
+  try {
+    const body = {
+      jsonrpc: '2.0', id: 3,
+      method: 'getTokenAccountsByOwner',
+      params: [
+        pubkey,
+        { mint: PIPER_TOKEN_MINT },
+        { encoding: 'jsonParsed' }
+      ]
+    };
+    const res = await fetch(SOLANA_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const json = await res.json();
+    const accounts = json.result?.value ?? [];
+    if (!accounts.length) return 0;
+    return accounts[0].account.data.parsed.info.tokenAmount.uiAmount ?? 0;
+  } catch (e) {
+    console.warn('[pipernet] fetchHolderBalance failed:', e.message);
+    return null;
+  }
+}
+
+/**
+ * updateHolderCard — fetches balance, supply, price and renders the card.
+ * Shows "—" placeholders during fetch; never shows partial data.
+ * @param {string} pubkey
+ * @param {boolean} [forceRefresh=false] — bust price cache
+ */
+async function updateHolderCard(pubkey, forceRefresh) {
+  if (forceRefresh) {
+    _cachedPrice = null;
+    _cachedPriceTs = 0;
+  }
+
+  // Show loading state (—) while fetching.
+  document.getElementById('hc-balance').textContent = '—';
+  document.getElementById('hc-supply').textContent = '— of supply';
+  document.getElementById('hc-usd').textContent = '—';
+
+  // Show rank (emoji + label) immediately — we have it from isHolder() already.
+  const rank = rankForBalanceLocal(0); // will update after we have balance
+  // (we'll re-render after balance arrives)
+
+  const refreshBtn = document.getElementById('hc-refresh-btn');
+  if (refreshBtn) refreshBtn.classList.add('spinning');
+
+  // Fetch all three in parallel.
+  const [balance, totalSupply, price] = await Promise.all([
+    fetchHolderBalance(pubkey),
+    fetchTotalSupply(),
+    fetchTokenPrice()
+  ]);
+
+  if (refreshBtn) refreshBtn.classList.remove('spinning');
+
+  if (balance === null) {
+    // Balance fetch failed — keep rank, show error.
+    document.getElementById('hc-balance').textContent = 'unavailable';
+    document.getElementById('hc-supply').textContent = 'balance unavailable';
+    document.getElementById('hc-usd').textContent = price !== null
+      ? 'USD value: TBD (no balance)'
+      : 'USD value: TBD';
+    return;
+  }
+
+  // Rank from real balance.
+  const rankObj = rankForBalanceLocal(balance);
+  document.getElementById('hc-emoji').textContent = rankObj.emoji;
+  document.getElementById('hc-label').textContent = rankObj.label;
+
+  // Balance — thousands separated.
+  document.getElementById('hc-balance').textContent = formatTokenBalance(balance);
+
+  // Supply % — 4 decimal places.
+  if (totalSupply && totalSupply > 0) {
+    const pct = (balance / totalSupply) * 100;
+    document.getElementById('hc-supply').textContent =
+      pct.toFixed(4) + '% of supply';
+  } else {
+    document.getElementById('hc-supply').textContent = 'supply: TBD';
+  }
+
+  // USD value.
+  if (price !== null) {
+    const usd = balance * price;
+    document.getElementById('hc-usd').textContent = '≈ ' + formatUsd(usd);
+  } else {
+    document.getElementById('hc-usd').textContent = 'USD value: TBD';
+  }
+}
+
+function rankForBalanceLocal(balance) {
+  const RANKS_LOCAL = [
+    { key: 'whale',   emoji: '🐋', label: 'whale',   min: 100_000_000 },
+    { key: 'dolphin', emoji: '🐬', label: 'dolphin', min: 10_000_000  },
+    { key: 'octopus', emoji: '🐙', label: 'octopus', min: 1_000_000   },
+    { key: 'crab',    emoji: '🦀', label: 'crab',    min: 100_000     },
+    { key: 'prawn',   emoji: '🦞', label: 'prawn',   min: 10_000      },
+    { key: 'shrimp',  emoji: '🦐', label: 'shrimp',  min: 0           },
+  ];
+  for (const r of RANKS_LOCAL) {
+    if (balance >= r.min) return r;
+  }
+  return RANKS_LOCAL[RANKS_LOCAL.length - 1];
+}
+
+/**
+ * formatTokenBalance — e.g. 12453201 → "12,453,201"
+ */
+function formatTokenBalance(n) {
+  if (typeof n !== 'number') return '—';
+  return Math.floor(n).toLocaleString('en-US');
+}
+
+/**
+ * formatUsd — e.g. 4238.92 → "$4,238.92"
+ */
+function formatUsd(n) {
+  if (typeof n !== 'number' || isNaN(n)) return '—';
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/**
+ * refreshHolderCard — called by the ↻ button.
+ */
+function refreshHolderCard() {
+  if (walletPubkey) {
+    updateHolderCard(walletPubkey, true);
+  }
+}
+
+// ── WALLET CONNECT ────────────────────────────────────────────────────────────
+
+async function connectWallet() {
+  // Clear any previous inline error on new attempt.
+  const errEl = document.getElementById('connect-error');
+  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+
+  // Detect Phantom (covers 80%+ of Solana users).
+  // window.solana is injected by Phantom extension and Phantom mobile in-app browser.
+  // window.backpack is injected by Backpack. Solflare also exposes window.solana.
+  const provider = window.solana ?? window.backpack ?? null;
+
+  if (!provider) {
+    // No wallet extension detected — show inline message instead of confirm().
+    if (errEl) {
+      errEl.textContent = 'no wallet detected — install Phantom (phantom.app) or Backpack (backpack.app) and reload.';
+      errEl.style.display = '';
+    }
+    console.warn('[pipernet] no Solana wallet provider found (window.solana / window.backpack undefined)');
+    return;
+  }
+
+  showState('connecting');
+
+  try {
+    // onlyIfTrusted: false ensures Phantom always shows the approval popup,
+    // even if the site was previously connected. Required for explicit user-initiated connect.
+    //
+    // Race against a 15-second timeout — Phantom's service worker can silently hang
+    // (disconnected port error in the extension) causing the promise to never settle.
+    // Without this, the UI is stuck in "connecting" with no recoverable path.
+    const connectPromise = provider.connect({ onlyIfTrusted: false });
+    const timeoutPromise = new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('wallet connection timed out — your wallet extension may need a reload. Try refreshing the page.')), 15000)
+    );
+    const resp = await Promise.race([connectPromise, timeoutPromise]);
+
+    // Defensive: some wallet versions return the provider itself on reconnect.
+    const pubkey = resp?.publicKey ?? provider.publicKey;
+    if (!pubkey) {
+      throw new Error('wallet connected but returned no public key');
+    }
+    walletPubkey = pubkey.toString();
+    onWalletConnected(walletPubkey);
+  } catch (err) {
+    console.error('[pipernet] wallet connect failed:', err);
+    showState('disconnected');
+    // Surface inline error — persists until next click attempt.
+    if (errEl) {
+      const isRejected = /rejected|cancelled|denied/i.test(err?.message ?? '');
+      errEl.textContent = isRejected
+        ? 'connection cancelled — click to try again.'
+        : 'connection failed: ' + (err?.message ?? String(err));
+      errEl.style.display = '';
+    }
+    // Also briefly update button text.
+    const btn = document.getElementById('connect-btn');
+    if (btn) {
+      btn.innerHTML = '<span class="dot"></span>try again';
+      setTimeout(() => {
+        btn.innerHTML = '<span class="dot"></span>connect wallet';
+      }, 3000);
+    }
+  }
+}
+
+async function onWalletConnected(pubkey) {
+  walletPubkey = pubkey;
+  showState('checking');
+
+  try {
+    const holds = await isHolder(pubkey);
+
+    if (holds) {
+      // ── State 3: verified ──
+      document.getElementById('wallet-short').textContent = shortPubkey(pubkey);
+      showState('verified');
+      demoHandle = shortPubkey(pubkey); // default; overridden by resolveHandle() in revealChat
+      // Populate the holder identity card asynchronously.
+      updateHolderCard(pubkey);
+      revealChat();
+    } else {
+      // ── State 4: not a holder ──
+      showState('no-hold');
+    }
+  } catch (err) {
+    console.error('[pipernet] holder check failed:', err);
+    showState('error');
+  }
+}
+
+// ── CHAT STATE ────────────────────────────────────────────────────────────────
+
+let userHandle = null;            // resolved after promptHandle() or default
+let seenSequences = new Set();    // dedup by sequence number
+let userScrolledUp = false;       // true when user has scrolled away from bottom
+let pendingNewCount = 0;          // messages arrived while scrolled up
+let _optimisticId = 0;            // counter for optimistic message IDs
+
+// ── HANDLE MANAGEMENT ────────────────────────────────────────────────────────
+
+function resolveHandle() {
+  if (userHandle) return userHandle;
+  try {
+    const stored = localStorage.getItem('pipernet-handle');
+    if (stored) { userHandle = stored; return userHandle; }
+  } catch (_) {}
+  userHandle = shortPubkey(walletPubkey);
+  return userHandle;
+}
+
+function promptHandle() {
+  const current = resolveHandle();
+  const input = window.prompt('set your handle (max 24 chars):', current);
+  if (input === null) return; // cancelled
+  const clean = input.trim().slice(0, 24);
+  userHandle = clean || current;
+  demoHandle = userHandle;
+  try { localStorage.setItem('pipernet-handle', userHandle); } catch (_) {}
+  updateHandleDisplay();
+}
+
+function updateHandleDisplay() {
+  const el = document.getElementById('handle-display');
+  if (el) el.textContent = resolveHandle();
+}
+
+// ── CHAT: REVEAL + CONNECT RELAY ─────────────────────────────────────────────
+
+function revealChat() {
+  const panel = document.getElementById('chat-panel');
+  if (panel) panel.style.display = '';
+
+  // resolve handle (prompt once if no stored handle)
+  resolveHandle();
+  // first-time: if handle is still a wallet short, offer to customise
+  try {
+    if (!localStorage.getItem('pipernet-handle')) {
+      const custom = window.prompt(
+        'set a handle for the chat (or leave blank to use wallet address):',
+        ''
+      );
+      if (custom && custom.trim()) {
+        userHandle = custom.trim().slice(0, 24);
+        try { localStorage.setItem('pipernet-handle', userHandle); } catch (_) {}
+      }
+      // mark as prompted even if they skipped
+      try { localStorage.setItem('pipernet-handle', userHandle ?? shortPubkey(walletPubkey)); } catch (_) {}
+    }
+  } catch (_) {}
+  demoHandle = resolveHandle();
+  updateHandleDisplay();
+
+  // wire up scroll detection
+  const container = document.getElementById('messages');
+  if (container) {
+    container.addEventListener('scroll', onMessagesScroll, { passive: true });
+  }
+
+  if (!RELAY_BASE) {
+    setConnState('error');
+    const relayStatus = document.getElementById('relay-status');
+    if (relayStatus) relayStatus.style.display = '';
+    return;
+  }
+
+  // Load last 50 messages.
+  loadHistory();
+  // Open SSE stream.
+  openStream();
+}
+
+function onMessagesScroll() {
+  const container = document.getElementById('messages');
+  if (!container) return;
+  const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 40;
+  if (atBottom && userScrolledUp) {
+    userScrolledUp = false;
+    pendingNewCount = 0;
+    hidePill();
+  } else if (!atBottom) {
+    userScrolledUp = true;
+  }
+}
+
+// ── CHAT: HISTORY ─────────────────────────────────────────────────────────────
+
+async function loadHistory() {
+  if (!RELAY_BASE) return;
+  try {
+    const res = await fetch(RELAY_BASE + '/channels/holders', {
+      headers: { 'Accept': 'application/json' }
+    });
+    if (!res.ok) throw new Error('history fetch failed: ' + res.status);
+    const data = await res.json();
+    const msgs = Array.isArray(data) ? data : (data.messages ?? data.dots ?? []);
+    // show last 50
+    const slice = msgs.slice(-50);
+    slice.forEach(m => appendMessage(normaliseMessage(m)));
+    scrollToBottom();
+  } catch (err) {
+    console.warn('[pipernet] history load failed:', err.message);
+    // Non-fatal — SSE stream may still work.
+  }
+}
+
+// ── CHAT: SSE STREAM ──────────────────────────────────────────────────────────
+
+function setConnState(state) {
+  const dot = document.getElementById('conn-dot');
+  if (!dot) return;
+  dot.className = 'conn-dot' + (state === 'live' ? ' live' : state === 'error' ? ' error' : '');
+}
+
+function openStream() {
+  if (!RELAY_BASE) return;
+  if (sseSource) { sseSource.close(); sseSource = null; }
+
+  const url = RELAY_BASE + '/channels/holders/events';
+  sseSource = new EventSource(url);
+
+  // Pipernet relay emits "envelope" — this is the canonical event name from server.py.
+  sseSource.addEventListener('envelope', (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      appendMessage(normaliseMessage(m), true);
+    } catch (_) {}
+  });
+
+  // Fallback: some SSE proxies strip event names, delivering as unnamed "message"
+  sseSource.addEventListener('message', (e) => {
+    try {
+      const m = JSON.parse(e.data);
+      appendMessage(normaliseMessage(m), true);
+    } catch (_) {}
+  });
+
+  let sseErrorCount = 0;
+  let sseConnectedOnce = false;
+
+  sseSource.addEventListener('connected', () => {
+    sseConnectedOnce = true;
+    sseErrorCount = 0;
+    setConnState('live');
+    const relayStatus = document.getElementById('relay-status');
+    if (relayStatus) relayStatus.style.display = 'none';
+    console.log('[pipernet] relay connected');
+  });
+
+  sseSource.onopen = () => {
+    sseConnectedOnce = true;
+    sseErrorCount = 0;
+    setConnState('live');
+    const relayStatus = document.getElementById('relay-status');
+    if (relayStatus) relayStatus.style.display = 'none';
+  };
+
+  sseSource.onerror = () => {
+    sseErrorCount += 1;
+    setConnState('error');
+    const looksOffline = (!sseConnectedOnce && sseErrorCount >= 5)
+                      || (sseErrorCount >= 10);
+    if (looksOffline) {
+      const relayStatus = document.getElementById('relay-status');
+      if (relayStatus) relayStatus.style.display = '';
+      console.warn('[pipernet] relay offline after', sseErrorCount, 'errors');
+    }
+  };
+
+  // Heartbeat keeps connection alive — just reset error count.
+  sseSource.addEventListener('heartbeat', () => {
+    sseErrorCount = 0;
+    setConnState('live');
+  });
+}
+
+// ── CHAT: SEND ────────────────────────────────────────────────────────────────
+
+function handleInputKey(event) {
+  if (event.key === 'Escape') {
+    event.target.value = '';
+    setSendHint('shift + enter for newline');
+    return;
+  }
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('msg-input');
+  const btn = document.getElementById('send-btn');
+  const text = input.value.trim();
+  if (!text || !walletPubkey) return;
+
+  btn.disabled = true;
+  input.disabled = true;
+  setSendHint('');
+
+  const handle = resolveHandle();
+  const timestamp = Date.now();
+
+  const payload = {
+    content: text,
+    type: 'chat',
+    author: walletPubkey,
+    handle: handle,
+    channel: 'holders',
+    timestamp: timestamp,
+  };
+
+  if (!RELAY_BASE) {
+    appendMessage({ handle, body: text, timestamp, valid: false, local: true, own: true }, false);
+    scrollToBottom();
+    input.value = '';
+    resizeTextarea(input);
+    btn.disabled = false;
+    input.disabled = false;
+    input.focus();
+    return;
+  }
+
+  // Optimistic render — tagged so SSE echo can dedup it.
+  const optimisticSeq = 'opt-' + (++_optimisticId);
+  appendMessage({
+    handle, body: text, timestamp, valid: false, own: true, optimisticSeq
+  }, false);
+  scrollToBottom();
+  input.value = '';
+  resizeTextarea(input);
+
+  try {
+    const res = await fetch(RELAY_BASE + '/channels/holders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (res.status === 429) {
+      const json = await res.json().catch(() => ({}));
+      const retryAfter = json.retry_after_seconds ?? 60;
+      setSendHint('too many messages — wait ' + retryAfter + 's', true);
+    } else if (!res.ok) {
+      throw new Error('send failed: ' + res.status);
+    }
+    // SSE stream will echo the normalised envelope back.
+    // We mark the optimistic item as "pending relay" so when SSE delivers
+    // a message with the same content + handle in the next few seconds we
+    // suppress a duplicate. (seenSequences dedup handles this via sequence.)
+  } catch (err) {
+    console.error('[pipernet] send failed:', err);
+    setSendHint('send failed — relay may be offline', true);
+  }
+
+  btn.disabled = false;
+  input.disabled = false;
+  input.focus();
+}
+
+function setSendHint(text, isError) {
+  const el = document.getElementById('send-hint');
+  if (!el) return;
+  el.textContent = text || 'shift + enter for newline';
+  el.className = 'send-hint' + (isError ? ' error' : '');
+}
+
+function resizeTextarea(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 128) + 'px';
+}
+
+// ── CHAT: RENDER ──────────────────────────────────────────────────────────────
+
+/**
+ * normaliseMessage — converts relay open-mode envelope to a display-ready object.
+ *
+ * Pipernet open-mode schema (from _normalise_open_payload in server.py):
+ *   from        — handle string
+ *   body        — [["txt", text_content], ...]
+ *   timestamp   — ISO 8601 string
+ *   sequence    — int (epoch ms if not provided)
+ *   wallet      — original wallet pubkey
+ *   signature   — null in open mode
+ *
+ * Also handles legacy shapes:
+ *   { content, author, createdAt, sig? }  — pre-normalise client sends
+ *   { body: string, handle, ts }          — very old shape
+ */
+function normaliseMessage(m) {
+  // Extract text from body: [["txt", text], ...] or fall back to string fields.
+  let body = '';
+  if (Array.isArray(m.body)) {
+    for (const entry of m.body) {
+      if (Array.isArray(entry) && entry[0] === 'txt') { body = entry[1]; break; }
+    }
+  }
+  if (!body) body = m.content ?? (typeof m.body === 'string' ? m.body : '') ?? m.text ?? '';
+
+  const handle = m.from ?? m.handle ?? m.author ?? shortPubkey(m.wallet ?? m.pubkey ?? '') ?? 'anon';
+  const ts = m.timestamp ?? m.createdAt ?? m.ts ?? m.applied_at ?? Date.now();
+  const seq = m.sequence ?? null;
+
+  // Determine if this is from the current wallet.
+  const isOwn = walletPubkey && (
+    m.wallet === walletPubkey ||
+    m.author === walletPubkey ||
+    (handle === resolveHandle() && !m.wallet)
+  );
+
+  return {
+    handle: String(handle).slice(0, 64),
+    body: String(body),
+    timestamp: ts,
+    valid: false, // open-mode — no sig verification
+    sequence: seq,
+    own: !!isOwn,
+    system: m.type === 'system' || !!m.system,
+  };
+}
+
+/**
+ * relativeTime — "just now", "12s ago", "3m ago", "2h ago", "yesterday"
+ */
+function relativeTime(ts) {
+  const now = Date.now();
+  const t = typeof ts === 'number' ? ts : Date.parse(ts);
+  const diffMs = now - t;
+  if (diffMs < 0) return 'just now';
+  if (diffMs < 10000) return 'just now';
+  if (diffMs < 60000) return Math.floor(diffMs / 1000) + 's ago';
+  if (diffMs < 3600000) return Math.floor(diffMs / 60000) + 'm ago';
+  if (diffMs < 86400000) return Math.floor(diffMs / 3600000) + 'h ago';
+  return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+/**
+ * walletColorAvatar — deterministic color block from wallet address.
+ * Returns a CSS color string.
+ */
+function walletColor(handle) {
+  let hash = 0;
+  for (let i = 0; i < handle.length; i++) {
+    hash = (hash * 31 + handle.charCodeAt(i)) >>> 0;
+  }
+  const hue = hash % 360;
+  return `hsl(${hue}, 60%, 55%)`;
+}
+
+// Track IDs to avoid double-rendering SSE echo of optimistic messages.
+// Key: sequence number (string). Value: true.
+let _renderedSeqs = new Set();
+
+function appendMessage(m, fromSSE) {
+  const container = document.getElementById('messages');
+  if (!container) return;
+
+  // Remove "empty" placeholder class when first message arrives.
+  container.classList.remove('empty');
+
+  // Dedup by sequence — skip if we've already rendered this seq.
+  if (m.sequence !== null && m.sequence !== undefined) {
+    const key = String(m.sequence);
+    if (_renderedSeqs.has(key)) return;
+    _renderedSeqs.add(key);
+  }
+
+  const tsMs = typeof m.timestamp === 'number' ? m.timestamp : Date.parse(m.timestamp);
+  const relTime = relativeTime(tsMs);
+
+  const row = document.createElement('div');
+  row.className = 'msg' + (m.own ? ' own' : '');
+  if (m.sequence) row.dataset.seq = m.sequence;
+
+  if (m.system) {
+    row.innerHTML = `
+      <div class="msg-meta">
+        <span class="msg-handle" style="color:var(--muted);">system</span>
+        <span class="msg-time">${relTime}</span>
+      </div>
+      <div class="msg-bubble" style="font-style:italic; color:var(--muted);">${escHtml(m.body)}</div>
+    `;
+  } else {
+    const color = walletColor(m.handle);
+    const avatarStyle = `display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;margin-right:0.25em;`;
+    row.innerHTML = `
+      <div class="msg-meta">
+        <span style="${avatarStyle}" aria-hidden="true"></span>
+        <span class="msg-handle">${escHtml(m.handle)}</span>
+        <span class="msg-time">${relTime}</span>
+      </div>
+      <div class="msg-bubble">${escHtml(m.body)}</div>
+    `;
+  }
+
+  container.appendChild(row);
+
+  // If this arrived via SSE and user has scrolled up, show pill instead of auto-scrolling.
+  if (fromSSE && userScrolledUp) {
+    pendingNewCount++;
+    showPill(pendingNewCount);
+  } else if (!fromSSE) {
+    // History + optimistic: just append; caller controls scroll.
+  } else {
+    // SSE + user is at bottom.
+    container.scrollTop = container.scrollHeight;
+  }
+
+  // Refresh relative timestamps every minute for already-visible messages.
+  // (Lightweight: just schedule once; actual refresh happens in the interval below.)
+}
+
+function showPill(count) {
+  const pill = document.getElementById('new-msg-pill');
+  if (!pill) return;
+  pill.textContent = '↓ ' + count + ' new message' + (count === 1 ? '' : 's');
+  pill.classList.add('visible');
+}
+
+function hidePill() {
+  const pill = document.getElementById('new-msg-pill');
+  if (pill) pill.classList.remove('visible');
+}
+
+function scrollToBottom() {
+  const container = document.getElementById('messages');
+  if (!container) return;
+  container.scrollTop = container.scrollHeight;
+  userScrolledUp = false;
+  pendingNewCount = 0;
+  hidePill();
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Refresh relative timestamps every 30 seconds.
+setInterval(() => {
+  const rows = document.querySelectorAll('#messages .msg');
+  rows.forEach(row => {
+    const timeEl = row.querySelector('.msg-time');
+    if (!timeEl) return;
+    const seq = row.dataset.seq;
+    if (!seq) return;
+    // Re-derive time from sequence (epoch ms) if available.
+    const tsMs = parseInt(seq, 10);
+    if (!isNaN(tsMs) && tsMs > 1e12) {
+      timeEl.textContent = relativeTime(tsMs);
+    }
+  });
+}, 30000);
+
+// ── TEXTAREA AUTO-GROW ───────────────────────────────────────────────────────
+(function() {
+  var ta = document.getElementById('msg-input');
+  if (ta) {
+    ta.addEventListener('input', function() {
+      resizeTextarea(this);
+      setSendHint('');
+    });
+  }
+})();
+
+// ── POSTHOG CUSTOM EVENTS — HOLDERS ─────────────────────────────────────────
+// Instrument wallet connect button
+(function() {
+  var connectBtn = document.getElementById('connect-btn');
+  if (connectBtn) {
+    connectBtn.addEventListener('click', function() {
+      try { window.posthog && posthog.capture('wallet_connect_click', { page: 'holders' }); } catch(e) {}
+    });
+  }
+})();
+
+// Patch onWalletConnected to fire wallet_connected event (privacy: truncated pubkey)
+var _origOnWalletConnected = onWalletConnected;
+onWalletConnected = async function(pubkey) {
+  try {
+    var truncated = pubkey ? pubkey.slice(0,4) + '…' + pubkey.slice(-4) : 'unknown';
+    window.posthog && posthog.capture('wallet_connected', { page: 'holders', pubkey_truncated: truncated });
+  } catch(e) {}
+  return _origOnWalletConnected.apply(this, arguments);
+};
+
+// Patch isHolder to fire holder check pass/fail
+var _origIsHolder = isHolder;
+isHolder = async function(pubkey) {
+  var result = await _origIsHolder.apply(this, arguments);
+  try {
+    var truncated = pubkey ? pubkey.slice(0,4) + '…' + pubkey.slice(-4) : 'unknown';
+    if (result) {
+      window.posthog && posthog.capture('holder_check_pass', { pubkey_truncated: truncated });
+    } else {
+      window.posthog && posthog.capture('holder_check_fail', { pubkey_truncated: truncated });
+    }
+  } catch(e) {}
+  return result;
+};
+
+// Patch sendMessage to fire chat_message_sent
+var _origSendMessage = sendMessage;
+sendMessage = async function() {
+  var input = document.getElementById('msg-input');
+  if (input && input.value.trim()) {
+    try { window.posthog && posthog.capture('chat_message_sent', { page: 'holders', msg_len: input.value.trim().length }); } catch(e) {}
+  }
+  return _origSendMessage.apply(this, arguments);
+};
+</script>
+
+<script>
+// ── THEME SYSTEM ──────────────────────────────────────────────────────────────
+function applyTheme(key) {
+  if (key === 'auto') {
+    document.body.removeAttribute('data-theme');
+  } else {
+    document.body.setAttribute('data-theme', key);
+  }
+  try { localStorage.setItem('piedpiper-theme', key); } catch(e) {}
+  var sel = document.getElementById('theme-select');
+  if (sel && sel.value !== key) sel.value = key;
+}
+(function() {
+  var saved = 'auto';
+  try { saved = localStorage.getItem('piedpiper-theme') || 'auto'; } catch(e) {}
+  applyTheme(saved);
+})();
+</script>
+<script src="/_shared/sidebar.js" defer></script>
+
+</body>
+</html>

@@ -1,0 +1,335 @@
+<!doctype html>
+<!-- ═══════════════════════════════════════════════════════════════════
+  POSTHOG KEY — grep: phc_PLACEHOLDER_REPLACE_ME
+  Blaze: swap the placeholder string below with your real project key.
+  Run: bash tools/swap-posthog-key.sh phc_your_real_key_here
+  ═══════════════════════════════════════════════════════════════════ -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<script>
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagPayload isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug getPageViewId captureTraceFeedback captureTraceMetric".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init('phc_PLACEHOLDER_REPLACE_ME', {
+    api_host: 'https://us.i.posthog.com',
+    person_profiles: 'identified_only',
+    capture_pageview: true,
+    capture_pageleave: true,
+    autocapture: true,
+    session_recording: { maskAllInputs: false, maskInputOptions: { password: true } }
+  });
+</script>
+<title>live · piedpiper.fun</title>
+<meta name="description" content="What shipped. What changed. The record." />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+
+<meta property="og:title" content="live · piedpiper.fun" />
+<meta property="og:description" content="What shipped. What changed. The record." />
+<meta property="og:url" content="https://piedpiper.fun/live" />
+<meta property="og:type" content="website" />
+<meta property="og:image" content="/og.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="live · piedpiper.fun" />
+<meta name="twitter:description" content="What shipped. What changed. The record." />
+<meta name="twitter:image" content="/og.png" />
+
+<style>
+/* ─── THEME TOKENS ────────────────────────────────────────────────────── */
+:root {
+  color-scheme: light dark;
+  --bg:    white;
+  --bg2:   #f7f7f7;
+  --fg:    black;
+  --muted: rgba(0,0,0,0.50);
+  --dim:   rgba(0,0,0,0.28);
+  --line:  rgba(0,0,0,0.10);
+  --accent:black;
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --serif: ui-serif,Georgia,"Iowan Old Style","Apple Garamond",serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#0b0b0b; --bg2:#111; --fg:#f2f2f2;
+    --muted:rgba(255,255,255,0.50); --dim:rgba(255,255,255,0.28);
+    --line:rgba(255,255,255,0.10); --accent:#f2f2f2;
+  }
+}
+
+/* ─── RESET ───────────────────────────────────────────────────────────── */
+*,*::before,*::after { box-sizing:border-box; }
+html,body { margin:0; padding:0; }
+body {
+  background:var(--bg); color:var(--fg);
+  font-family:var(--serif);
+  font-size:clamp(14px,2vw,16px);
+  line-height:1.65;
+  min-height:100dvh;
+}
+
+/* ─── NAV ─────────────────────────────────────────────────────────────── */
+nav {
+  position:sticky; top:0; z-index:100;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0.7rem 1.25rem;
+  background:var(--bg); border-bottom:1px solid var(--line);
+  backdrop-filter:blur(8px);
+}
+.nav-left { display:flex; align-items:center; gap:0.7rem; }
+.nav-logo {
+  font-family:var(--mono); font-size:0.78rem; font-weight:600;
+  text-decoration:none; color:var(--fg); letter-spacing:0.04em;
+}
+.nav-logo span { opacity:0.38; }
+.live-badge {
+  display:inline-flex; align-items:center; gap:0.3em;
+  font-family:var(--mono); font-size:0.65rem; font-weight:600;
+  text-transform:uppercase; letter-spacing:0.08em; color:var(--muted);
+  border:1px solid var(--line); border-radius:999px; padding:0.18em 0.55em;
+}
+.live-dot {
+  width:5px; height:5px; border-radius:50%; background:#888;
+}
+.nav-links { display:flex; gap:1rem; }
+.nav-links a {
+  font-family:var(--mono); font-size:0.72rem; color:var(--muted);
+  text-decoration:none; letter-spacing:0.02em;
+}
+.nav-links a:hover { color:var(--fg); }
+
+/* ─── MAIN ────────────────────────────────────────────────────────────── */
+main {
+  max-width:680px; margin:0 auto;
+  padding:2.5rem 1.25rem 4rem;
+}
+h1 {
+  font-family:var(--serif); font-size:clamp(1.1rem,3vw,1.3rem);
+  font-weight:400; margin:0 0 0.25rem;
+}
+.subtitle {
+  font-family:var(--mono); font-size:0.72rem; color:var(--muted);
+  margin:0 0 2.5rem;
+}
+
+/* ─── FEED ────────────────────────────────────────────────────────────── */
+#feed { list-style:none; margin:0; padding:0; }
+
+.entry {
+  display:grid;
+  grid-template-columns:8.5rem 1fr;
+  gap:0 1rem;
+  padding:0.55rem 0;
+  border-top:1px solid var(--line);
+  align-items:baseline;
+}
+.entry:last-child { border-bottom:1px solid var(--line); }
+
+.entry-time {
+  font-family:var(--mono); font-size:0.68rem; color:var(--dim);
+  white-space:nowrap; padding-top:0.08em;
+}
+.entry-body { min-width:0; }
+.entry-title {
+  font-family:var(--serif); font-size:0.9rem; color:var(--fg);
+  display:block; line-height:1.45;
+}
+.entry-title a {
+  color:inherit; text-decoration:none;
+  border-bottom:1px solid var(--line);
+}
+.entry-title a:hover { border-bottom-color:var(--accent); }
+.entry-detail {
+  font-family:var(--serif); font-size:0.78rem; color:var(--muted);
+  margin:0.2rem 0 0; line-height:1.5;
+}
+.entry-sha a {
+  font-family:var(--mono); font-size:0.72rem; color:var(--muted);
+  text-decoration:none;
+}
+.entry-sha a:hover { color:var(--fg); }
+.entry-sha .sha-id {
+  font-family:var(--mono); font-size:0.68rem;
+  background:var(--bg2); border:1px solid var(--line);
+  border-radius:3px; padding:0.05em 0.4em; margin-right:0.4em;
+  display:inline-block;
+}
+
+/* type dots */
+.type-dot {
+  display:inline-block; width:6px; height:6px; border-radius:50%;
+  margin-right:0.45em; vertical-align:middle; flex-shrink:0;
+}
+.type-launch  { background:#c77; }
+.type-lock    { background:#7a7; }
+.type-feature { background:#77a; }
+.type-tweet   { background:#aaa; }
+.type-deploy  { background:#a7a; }
+.type-note    { background:#aa7; }
+.type-commit  { background:#777; }
+
+/* ─── EMPTY / STATUS ──────────────────────────────────────────────────── */
+#status {
+  font-family:var(--mono); font-size:0.8rem; color:var(--dim);
+  padding:2rem 0 1rem; text-align:center;
+}
+
+/* ─── FOOTER ──────────────────────────────────────────────────────────── */
+footer {
+  border-top:1px solid var(--line);
+  padding:1.5rem 1.25rem;
+  text-align:center;
+  font-family:var(--mono); font-size:0.68rem; color:var(--dim);
+}
+footer a { color:inherit; text-decoration:none; border-bottom:1px solid var(--line); }
+footer a:hover { color:var(--fg); }
+</style>
+<link rel="stylesheet" href="/_shared/sidebar.css" />
+</head>
+<body>
+
+<div id="sidebar-mount"></div>
+
+<nav>
+  <div class="nav-left">
+    <a class="nav-logo" href="/"><span>pied</span>piper<span>.fun</span></a>
+    <span class="live-badge"><span class="live-dot"></span>live</span>
+  </div>
+  <div class="nav-links">
+    <a href="/">home</a>
+    <a href="/whitepaper">whitepaper</a>
+    <a href="/stats">stats</a>
+    <a href="/holders">holders</a>
+  </div>
+</nav>
+
+<main>
+  <h1>what shipped</h1>
+  <p class="subtitle">curated milestones + commits from <a href="https://github.com/dot-protocol/pipernet" target="_blank" rel="noopener">dot-protocol/pipernet</a></p>
+
+  <div id="status">loading...</div>
+  <ul id="feed"></ul>
+</main>
+
+<footer>
+  <a href="https://github.com/dot-protocol/pipernet" target="_blank" rel="noopener">github.com/dot-protocol/pipernet</a>
+  &nbsp;&middot;&nbsp;
+  <a href="/whitepaper">read the spec</a>
+  &nbsp;&middot;&nbsp;
+  auto-refreshes every 60s
+</footer>
+
+<script>
+/* ─── helpers ─────────────────────────────────────────────────────────── */
+function relTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const sec = Math.floor((Date.now() - d) / 1000);
+  if (sec < 60)        return 'just now';
+  if (sec < 3600)      return Math.floor(sec/60) + 'm ago';
+  if (sec < 86400)     return Math.floor(sec/3600) + 'h ago';
+  if (sec < 86400*30)  return Math.floor(sec/86400) + 'd ago';
+  if (sec < 86400*365) return Math.floor(sec/86400/30) + 'mo ago';
+  return Math.floor(sec/86400/365) + 'y ago';
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ─── render ──────────────────────────────────────────────────────────── */
+function renderCurated(ev) {
+  const type = ev.type || 'note';
+  const timeStr = relTime(ev.ts);
+  const titleHtml = ev.url
+    ? `<a href="${esc(ev.url)}" target="_blank" rel="noopener">${esc(ev.title)}</a>`
+    : esc(ev.title);
+  const bodyHtml = ev.body ? `<p class="entry-detail">${esc(ev.body)}</p>` : '';
+  return `
+<li class="entry" data-ts="${esc(ev.ts)}">
+  <span class="entry-time">${esc(timeStr)}</span>
+  <div class="entry-body">
+    <span class="entry-title">
+      <span class="type-dot type-${esc(type)}"></span>${titleHtml}
+    </span>
+    ${bodyHtml}
+  </div>
+</li>`;
+}
+
+function renderCommit(c) {
+  const sha  = esc(c.sha.slice(0,7));
+  const date = c.commit.author.date;
+  const timeStr = relTime(date);
+  // Strip internal prefixes (wip:, chore: scratch, [internal])
+  const rawMsg = c.commit.message.split('\n')[0];
+  const skipRe = /^(wip:|chore:\s*scratch|\[internal\])/i;
+  if (skipRe.test(rawMsg)) return '';
+  const msg  = esc(rawMsg);
+  const url  = `https://github.com/dot-protocol/pipernet/commit/${c.sha}`;
+  return `
+<li class="entry" data-ts="${esc(date)}">
+  <span class="entry-time">${esc(timeStr)}</span>
+  <div class="entry-body entry-sha">
+    <span class="type-dot type-commit"></span>
+    <a href="${url}" target="_blank" rel="noopener">
+      <span class="sha-id">${sha}</span>${msg}
+    </a>
+  </div>
+</li>`;
+}
+
+/* ─── fetch + merge ───────────────────────────────────────────────────── */
+async function load() {
+  const feed   = document.getElementById('feed');
+  const status = document.getElementById('status');
+
+  let curated = [];
+  let commits  = [];
+
+  try {
+    const r = await fetch('/data/events.json', { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      curated = j.events || [];
+    }
+  } catch(e) { /* static file may 404 before first deploy — silent */ }
+
+  try {
+    const r = await fetch(
+      'https://api.github.com/repos/dot-protocol/pipernet/commits?per_page=30',
+      { headers: { 'Accept': 'application/vnd.github.v3+json' } }
+    );
+    if (r.ok) commits = await r.json();
+  } catch(e) { /* GitHub API rate-limit or network — degrade gracefully */ }
+
+  // Merge into a single list, newest first
+  const all = [
+    ...curated.map(e => ({ ts: e.ts, _type: 'curated', _data: e })),
+    ...commits
+      .filter(c => c && c.commit && c.commit.author)
+      .map(c => ({ ts: c.commit.author.date, _type: 'commit', _data: c }))
+  ].sort((a, b) => new Date(b.ts) - new Date(a.ts));
+
+  if (all.length === 0) {
+    status.textContent = 'the feed is quiet. read the spec.';
+    return;
+  }
+
+  status.textContent = '';
+  let html = '';
+  for (const item of all) {
+    if (item._type === 'curated') html += renderCurated(item._data);
+    else                          html += renderCommit(item._data);
+  }
+  feed.innerHTML = html;
+}
+
+/* ─── init + auto-refresh ─────────────────────────────────────────────── */
+load();
+setInterval(load, 60_000);
+</script>
+<script src="/_shared/sidebar.js" defer></script>
+
+</body>
+</html>
