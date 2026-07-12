@@ -3072,6 +3072,16 @@ async function claimUsername() {
     if (resp.ok) {
       localStorage.setItem(USERNAME_STORAGE_KEY, username);
       showUsernameDisplay(username);
+      // First-run fix: the onboarding wizard claims a global username here but
+      // never set the local chat display name, so sendMsg() silently no-op'd
+      // until the user found the separate name-row field. Auto-fill it from
+      // the freshly claimed username so a first-time user can send right away.
+      // Only when no name is set yet — never clobber an existing display name,
+      // so the name-row field still works for later renames.
+      if (!myName) {
+        $nameInput.value = username;
+        saveName();
+      }
     } else if (resp.status === 409) {
       $usernameStatus.textContent = 'taken by ' + (data.claimed_by || 'another user').slice(-6);
       $usernameClaimBtn.disabled = false;
