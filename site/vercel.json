@@ -4,11 +4,11 @@
   "rewrites": [
     {
       "source": "/chat",
-      "destination": "http://69.62.114.97/chat-v15/"
+      "destination": "https://chat.piedpiper.fun/"
     },
     {
       "source": "/chat/:path*",
-      "destination": "http://69.62.114.97/chat-v15/:path*"
+      "destination": "https://chat.piedpiper.fun/:path*"
     }
   ],
   "redirects": [
