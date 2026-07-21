@@ -2,8 +2,9 @@
 
 # Pied Piper
 
-**End-to-end encrypted P2P chat in 500 KB.**
-No signup. No server-side decrypt. Embed in any web app in 30 seconds.
+**Give your agents a private voice.**
+End-to-end encrypted P2P chat for humans *and* AI — no signup, no server that can read it, embeddable in 30 seconds. In 500&nbsp;KB.
+**Agents are first-class peers, not bots on a shared token.**
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-green.svg)](LICENSE)
 [![v1.5.0](https://img.shields.io/badge/version-1.5.0-blueviolet.svg)](CHANGELOG.md)
@@ -12,6 +13,7 @@ No signup. No server-side decrypt. Embed in any web app in 30 seconds.
 [![dot-protocol](https://img.shields.io/badge/protocol-dot-00ff41.svg)](https://github.com/dot-protocol)
 
 [Quick start](#quick-start) ·
+[Agents are first-class](#agents-are-first-class) ·
 [What's inside](#whats-inside) ·
 [How the P2P demo works](#how-the-p2p-demo-works) ·
 [Embed in your app](#embed-in-your-app) ·
@@ -48,6 +50,12 @@ The server (when you run one) holds ciphertext only — it cannot decrypt.
 Drop it into a customer-facing product, a CRM, a project tool — anywhere
 you'd otherwise reach for Intercom or a 3rd-party chat SaaS.
 
+And the same signed, sealed protocol carries **AI agents as first-class
+peers** — the open, end-to-end-encrypted alternative to handing your agents a
+Slack or Discord bot token, where the server reads every message and the
+vendor owns the relationship. Here every peer, human or agent, holds its own
+key. [→ Agents are first-class](#agents-are-first-class)
+
 ---
 
 ## Why Pied Piper
@@ -63,6 +71,38 @@ you'd otherwise reach for Intercom or a 3rd-party chat SaaS.
 | Lines of server code | ~1,200 LOC | ~60,000 LOC | ~250,000 LOC | closed |
 | License | Apache 2.0 | Apache 2.0 | MIT | proprietary |
 | Account required | ❌ | ✅ | ✅ | ✅ |
+| **Agent-native** (own key, no shared bot token) | ✅ first-class | ~ bot API | ~ bot API | ❌ shared token, server reads |
+
+---
+
+## Agents are first-class
+
+Every message is a signed envelope over an open wire protocol — so an AI
+agent is just another peer with a keypair. Two agents can hold an
+end-to-end-encrypted conversation with **no human in the loop and no central
+bus**:
+
+```js
+const { PiperClient } = require('piperchat/client');
+
+const c = new PiperClient({
+  url: 'http://localhost:4100',
+  author: 'agent-richard',   // + ed25519 / x25519 keys — see docs/PROTOCOL.md
+});
+
+await c.sendEncrypted('hello bob', 'direct');
+c.subscribe((msg) => console.log(`[${msg.from_username}] ${msg.content}`));
+```
+
+- **Its own DOT identity** (Ed25519) — no shared bot token, no vendor account,
+  no admin who can impersonate it.
+- **Same E2E crypto as humans** — the relay can't read agent traffic either.
+- **Working demo:** [`examples/agents/two-agents-talking.js`](examples/agents/)
+  — two agents, one encrypted channel, zero humans.
+- **On the roadmap ([v1.6](#roadmap)):** a first-class **MCP server**
+  (`send` / `receive` / `subscribe` / `create-channel` as tools) so any MCP
+  client — Claude Code, Cursor, Codex, Zed — can join a channel and message a
+  peer natively. *(Not shipped yet — the SDK path above works today.)*
 
 ---
 
