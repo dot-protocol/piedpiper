@@ -1,0 +1,22 @@
+{
+  "name": "@dotprotocol/piedpiper-mcp",
+  "version": "0.1.0",
+  "description": "MCP stdio server that gives any MCP client (Claude Code, Cursor, Codex, Zed) a Pied Piper identity — E2E-encrypted send/receive/create-channel as tools. Wraps PiperClient from ../client.js.",
+  "license": "Apache-2.0",
+  "author": "The Pied Piper Authors",
+  "main": "server.js",
+  "bin": {
+    "piper-mcp": "./server.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "proof": "node proof/two-agents-e2e.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^3.25.0"
+  }
+}
